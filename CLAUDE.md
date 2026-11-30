@@ -95,7 +95,9 @@ Dans Recettes → Bibliothèque, carte « Mes recettes : exporter / importer » 
   équipe = fiche `membres/{uid}` `{ prenom, role: 'equipe' }` (Stock, Historique, Recettes
   en consultation + calculs). `initFirebase`, `save` et `actualiserApp` lui délèguent.
 - Après la migration (in-app, Réglages → Équipe ; `migrerBase` dans
-  `assets/js/equipe-donnees.js`) : stock dans `boulangerie/stock`, calculs dans `calculs/{id}`,
+  `assets/js/equipe-donnees.js`) : stock dans `boulangerie/stock` (historique ligne par ligne dans
+  le champ `historique`, `docVersStock` / `stockVersDoc` ; l'équipe n'ajoute que des lignes, en merge,
+  et les règles refusent tout retrait ou changement de ligne), calculs dans `calculs/{id}`,
   sauvegarde dans `sauvegardes/`. Avant : format d'origine, tout marche comme avant.
 - Règles testées sur l'émulateur : `npm run test:regles` (Java 21 :
   `~/.local/jdk21/jdk-21.0.13.1+2`) ; essai de migration : `npm run migration:essai`.

@@ -58,9 +58,12 @@ try {
   const origine = JSON.parse(copie['boulangerie/state'].state);
   await env.withSecurityRulesDisabled(async (ctx) => {
     const f = ctx.firestore();
-    const stock = JSON.parse((await f.doc('boulangerie/stock').get()).data().state);
+    const stock = E.docVersStock((await f.doc('boulangerie/stock').get()).data());
     const reste = JSON.parse((await f.doc('boulangerie/state').get()).data().state);
-    verifier(JSON.stringify(E.assembler(reste, stock)) === JSON.stringify(E.assembler(E.separer(origine).reste, E.separer(origine).stock)), 'stock + reste = données d’origine');
+    // l'historique est rangé ligne par ligne (sans ordre) : comparé une fois trié
+    const attendu = E.separer(origine).stock;
+    attendu.history = E.trierHistorique(attendu.history);
+    verifier(JSON.stringify(E.assembler(reste, stock)) === JSON.stringify(E.assembler(E.separer(origine).reste, attendu)), 'stock + reste = données d’origine');
     verifier((await f.doc(`sauvegardes/${r.sauvegarde}`).get()).data().state === copie['boulangerie/state'].state, 'sauvegarde identique à l’original');
     if (copie['boulangerie/labo']) verifier((await f.doc('boulangerie/labo').get()).data().state === copie['boulangerie/labo'].state, 'Labo inchangé');
     if (copie['boulangerie/recettes']) verifier((await f.doc('boulangerie/recettes').get()).data().recipes === copie['boulangerie/recettes'].recipes, 'recettes inchangées');
@@ -70,7 +73,9 @@ try {
   await E.annulerMigration(admin);
   await env.withSecurityRulesDisabled(async (ctx) => {
     const etat = JSON.parse((await ctx.firestore().doc('boulangerie/state').get()).data().state);
-    verifier(JSON.stringify(E.separer(etat)) === JSON.stringify(E.separer(origine)), 'annulation : retour aux données d’origine');
+    // mêmes lignes d'historique, rangées de la plus récente à la plus ancienne
+    const origineTriee = { ...origine, history: E.trierHistorique(origine.history || []) };
+    verifier(JSON.stringify(E.separer(etat)) === JSON.stringify(E.separer(origineTriee)), 'annulation : retour aux données d’origine');
   });
 } finally {
   await env.cleanup();

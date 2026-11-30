@@ -25,6 +25,8 @@
   let base = null; // Firestore
   const recu = { state: undefined, stock: undefined }; // undefined : pas encore reçu ; null : absent
   let baseStock = null; // dernière version du stock connue du serveur (mode séparé)
+  let docStock = null; // dernier contenu brut reçu de boulangerie/stock (format, lignes enregistrées)
+  const lignesEnvoyees = new Set(); // lignes d'historique déjà parties vers le serveur
   let texteResteConnu = null; // dernier texte du reste (administrateur, mode séparé)
   let occupe = false; // un envoi du stock est en cours
   let aRefaire = false;
@@ -107,6 +109,9 @@
   // Réception des données
   // =====================================================================
   const lire = (snap) => (snap && snap.exists && snap.data().state ? JSON.parse(snap.data().state) : null);
+  // boulangerie/stock : historique ligne par ligne (nouveau format) ou dans state (ancien)
+  const lireStock = (snap) => (snap && snap.exists ? E.docVersStock(snap.data()) : null);
+  const aConvertir = () => a.role === 'admin' && a.mode === 'separe' && docStock && !E.docProtege(docStock);
 
   function recevoirState(snap) {
     recu.state = lire(snap);
@@ -114,8 +119,11 @@
   }
   function recevoirStock(snap) {
     if (occupe && a.mode === 'separe') { manque = true; return; } // traitée après l'envoi
-    recu.stock = lire(snap);
+    docStock = snap && snap.exists ? snap.data() : null;
+    recu.stock = lireStock(snap);
     composer('stock');
+    // Ancien format : l'administrateur range l'historique ligne par ligne (sauvegarde avant)
+    if (aConvertir()) planifierStock();
   }
   function recevoirLabo(snap) {
     const l = lire(snap);
@@ -243,22 +251,53 @@
 
   const ERREURS_DEFINITIVES = ['permission-denied', 'unauthenticated', 'invalid-argument', 'resource-exhausted', 'not-found', 'failed-precondition'];
 
+  /**
+   * Contenu à écrire dans boulangerie/stock à partir du stock et du document actuel `avant`.
+   * - Équipe : seulement ses nouvelles lignes, en merge (elle ne retire ni ne change jamais
+   *   une ligne enregistrée ; les règles Firestore le vérifient).
+   * - Administrateur : le document complet (suppressions possibles). Document encore à l'ancien
+   *   format : converti, avec une sauvegarde de l'ancien contenu (sauvegarde : { id, donnees }).
+   * - Document à l'ancien format côté équipe, ou conversion impossible (hors ligne) : ancien format.
+   */
+  function ecritureStock(stock, avant, { convertir = false } = {}) {
+    const equipe = a.role !== 'admin';
+    if (!E.docProtege(avant) && (equipe || !convertir)) {
+      const donnees = { state: JSON.stringify(stock) };
+      return { donnees, options: null, apres: donnees };
+    }
+    const donnees = E.stockVersDoc(stock, avant, equipe);
+    const options = equipe ? { merge: true } : null;
+    let sauvegarde = null;
+    if (!equipe && avant && !E.docProtege(avant)) {
+      const date = new Date().toISOString();
+      sauvegarde = { id: `avant-historique-${date.replace(/[^0-9]/g, '').slice(0, 14)}`, donnees: { date, stock: avant.state } };
+    }
+    return { donnees, options, apres: E.docApres(avant, donnees, equipe), sauvegarde };
+  }
+
   async function envoyerStock() {
     const capture = E.separer(S).stock;
-    if (JSON.stringify(capture) === JSON.stringify(baseStock)) return;
+    if (!aConvertir() && JSON.stringify(capture) === JSON.stringify(baseStock)) return;
+    capture.history.forEach((h) => { if (h && h.id) lignesEnvoyees.add(String(h.id)); });
     const ref = col().doc('stock');
     const sansReseau = navigator.onLine === false || typeof base.runTransaction !== 'function';
     if (!sansReseau) {
+      let apres = null;
       const envoi = base.runTransaction(async (tx) => {
         const snap = await tx.get(ref);
-        const distant = lire(snap);
+        const avant = snap.exists ? snap.data() : null;
+        const distant = avant ? E.docVersStock(avant) : null;
         if (!distant) throw Object.assign(new Error('Le stock n’existe plus sur le serveur.'), { code: 'not-found' });
-        const r = E.fusionnerStock(baseStock, capture, distant);
-        tx.set(ref, { state: JSON.stringify(r) });
-        return r;
+        const fusion = E.fusionnerStock(baseStock, capture, distant);
+        const w = ecritureStock(fusion, avant, { convertir: true });
+        if (w.sauvegarde) tx.set(base.collection('sauvegardes').doc(w.sauvegarde.id), w.sauvegarde.donnees);
+        if (w.options) tx.set(ref, w.donnees, w.options); else tx.set(ref, w.donnees);
+        apres = w.apres;
+        return E.docVersStock(w.apres);
       });
       try {
         const r = await envoi;
+        docStock = apres;
         if (window.fournilSynchro) window.fournilSynchro.suivre(Promise.resolve(), 'stock', () => planifierStock());
         // mes changements faits pendant l'envoi sont gardés par-dessus la version enregistrée
         const enCours = E.fusionnerStock(capture, E.separer(S).stock, r);
@@ -279,11 +318,12 @@
       }
     }
     baseStock = copie(capture);
-    envoyerSimple(ref, { state: JSON.stringify(capture) });
+    const w = ecritureStock(capture, docStock); // hors ligne : pas de conversion (pas de sauvegarde possible)
+    envoyerSimple(ref, w.donnees, w.options);
   }
 
-  function envoyerSimple(ref, donnees) {
-    const renvoyer = () => ref.set(donnees);
+  function envoyerSimple(ref, donnees, options) {
+    const renvoyer = () => (options ? ref.set(donnees, options) : ref.set(donnees));
     const envoi = renvoyer();
     if (window.fournilSynchro) window.fournilSynchro.suivre(envoi, 'stock', renvoyer);
     else envoi.catch((e) => console.warn('Envoi refusé', e));
@@ -301,7 +341,7 @@
     const snaps = await Promise.all(docs.map((d) => col().doc(d).get({ source: 'server' })));
     docs.forEach((d, i) => {
       if (d === 'state') { recu.state = lire(snaps[i]); }
-      if (d === 'stock') { recu.stock = lire(snaps[i]); if (a.mode === 'separe') baseStock = null; }
+      if (d === 'stock') { docStock = snaps[i].exists ? snaps[i].data() : null; recu.stock = lireStock(snaps[i]); if (a.mode === 'separe') baseStock = null; }
       if (d === 'labo') recevoirLabo(snaps[i]);
       if (d === 'recettes') recevoirRecettes(snaps[i]);
       if (d === 'recettes-labo') recevoirRecettesLabo(snaps[i]);
@@ -328,6 +368,14 @@
       verifierSeuils();
     },
     pret: () => a.mode === 'separe' || (a.mode === 'ancien' && a.role === 'admin'),
+    /** Contenu du document lu dans la transaction → état. */
+    lire: (data) => (a.mode === 'separe' ? E.docVersStock(data) : (data && data.state ? JSON.parse(data.state) : null)),
+    /** État → { donnees, options, etat } à écrire (l'équipe n'envoie que ses nouvelles lignes). */
+    ecrire(v, avant) {
+      if (a.mode !== 'separe') return { donnees: { state: JSON.stringify(v) }, options: null, etat: v };
+      const w = ecritureStock(v, avant); // la conversion se fait dans envoyerStock (avec sauvegarde)
+      return { donnees: w.donnees, options: w.options, etat: E.docVersStock(w.apres) };
+    },
   };
 
   // =====================================================================
@@ -572,6 +620,10 @@
     peutSupprimerCalcul: (c) => E.peutSupprimer(c, a.uid),
     peutModifierRecettes: () => a.role === 'admin',
     peutCreerProduit: () => a.role === 'admin',
+    // − / + regroupés sur une même ligne : l'équipe ne change jamais une ligne déjà envoyée
+    // (les règles le refuseraient) ; elle en crée une nouvelle.
+    peutRegrouper: (h) => a.role === 'admin' || !(h && (lignesEnvoyees.has(String(h.id))
+      || (E.docProtege(docStock) && Object.prototype.hasOwnProperty.call(docStock.historique, String(h.id))))),
   };
   // Connexion déjà faite avant le chargement de ce fichier (initFirebase l'a notée)
   if (window.fournilAccesEnAttente) {

@@ -5,7 +5,13 @@
 //
 // Nouvelle organisation des données (après la migration) :
 //   boulangerie/state     tout le Fournil et le Bureau SAUF le stock     (administrateur seul)
-//   boulangerie/stock     { products, history, lastDate } du Fournil    (administrateur + équipe)
+//   boulangerie/stock     stock du Fournil (administrateur + équipe), en deux champs :
+//                         state      : texte JSON { products, lastDate }
+//                         historique : une entrée par ligne d'historique, { [id]: texte JSON }
+//                         Les règles Firestore vérifient que l'équipe ajoute des lignes sans
+//                         jamais en retirer ni en changer (voir stockVersDoc). Ancien format
+//                         (tout dans state, sans historique) : encore lu, converti par
+//                         l'administrateur (sauvegarde avant).
 //   boulangerie/labo      inchangé                                       (administrateur seul)
 //   boulangerie/recettes  inchangé ; l'équipe le lit, seul l'administrateur l'écrit
 //   calculs/{id}          un calcul enregistré : { auteurUid, auteurPrenom, timestamp, calcul }
@@ -167,6 +173,79 @@
   const peutSupprimer = (calcul, uid) => !!uid && (estAdmin(uid) || (calcul && calcul.auteurUid === uid));
 
   // ---------- migration ----------
+  // ---------- document boulangerie/stock ----------
+  // Heure d'une ligne pour l'ordre d'affichage (le champ historique n'a pas d'ordre) :
+  // t si présent, sinon l'heure dans l'identifiant (h_1732…), sinon le jour.
+  function heureLigne(h) {
+    if (Number(h.t) > 0) return Number(h.t);
+    const m = /_(\d{12,14})(?:_|$)/.exec(String(h.id || ''));
+    if (m) return Number(m[1]);
+    const d = Date.parse(h.date);
+    return Number.isNaN(d) ? 0 : d;
+  }
+  /** Lignes d'historique de la plus récente à la plus ancienne. */
+  function trierHistorique(liste) {
+    return liste.slice().sort((a, b) => heureLigne(b) - heureLigne(a) || (String(b.id) < String(a.id) ? -1 : String(b.id) > String(a.id) ? 1 : 0));
+  }
+  // Identifiant d'une ligne qui n'en a pas (anciennes données) : tiré de son contenu, stable.
+  function idLigne(h) {
+    if (h.id !== undefined && h.id !== null && String(h.id) !== '') return String(h.id);
+    const t = JSON.stringify(h);
+    let n = 0;
+    for (let i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) >>> 0;
+    return `h_sansid_${n.toString(36)}`;
+  }
+  /** Vrai si le document est au nouveau format (champ historique). */
+  const docProtege = (data) => !!(data && data.historique && typeof data.historique === 'object' && !Array.isArray(data.historique));
+
+  /** Contenu du document boulangerie/stock → { products, history, lastDate } (null si illisible). */
+  function docVersStock(data) {
+    if (!data || typeof data.state !== 'string') return null;
+    const s = JSON.parse(data.state);
+    if (!s || typeof s !== 'object') return null;
+    if (docProtege(data)) {
+      const lignes = [];
+      Object.entries(data.historique).forEach(([cle, texte]) => {
+        if (typeof texte !== 'string') return;
+        try {
+          const h = JSON.parse(texte);
+          if (h && typeof h === 'object' && !Array.isArray(h)) lignes.push({ ...h, id: cle });
+        } catch (e) { /* ligne illisible : ignorée */ }
+      });
+      s.history = trierHistorique(lignes);
+    } else if (!Array.isArray(s.history)) {
+      s.history = [];
+    }
+    return { products: Array.isArray(s.products) ? s.products : [], history: s.history, lastDate: s.lastDate ?? null };
+  }
+
+  /**
+   * { products, history, lastDate } → contenu à écrire dans boulangerie/stock.
+   * - administrateur (seulesNouvelles faux) : le document complet, à écrire SANS merge (il
+   *   peut retirer des lignes : suppression, « Tout effacer », plus de 630 lignes).
+   * - équipe (seulesNouvelles vrai) : le stock, et dans historique SEULEMENT les lignes absentes
+   *   du document actuel `avant` ; à écrire AVEC { merge: true } : les lignes déjà enregistrées
+   *   restent telles quelles sur le serveur (les règles le vérifient aussi).
+   */
+  function stockVersDoc(stock, avant, seulesNouvelles) {
+    const s = stock || {};
+    const connues = seulesNouvelles && docProtege(avant) ? avant.historique : {};
+    const historique = {};
+    (s.history || []).forEach((h) => {
+      if (!h || typeof h !== 'object') return;
+      const id = idLigne(h);
+      if (Object.prototype.hasOwnProperty.call(connues, id) || Object.prototype.hasOwnProperty.call(historique, id)) return;
+      historique[id] = JSON.stringify({ ...h, id });
+    });
+    return { state: JSON.stringify({ products: s.products || [], lastDate: s.lastDate ?? null }), historique };
+  }
+
+  /** Document tel qu'il sera sur le serveur après l'écriture (merge des nouvelles lignes pour l'équipe). */
+  function docApres(avant, donnees, merge) {
+    if (!merge) return donnees;
+    return { ...(avant || {}), ...donnees, historique: { ...(docProtege(avant) ? avant.historique : {}), ...donnees.historique } };
+  }
+
   /**
    * Prépare la migration (fonction pure) à partir des documents actuels :
    *   state, recettes : contenu des documents boulangerie/state et boulangerie/recettes
@@ -189,7 +268,7 @@
       if (typeof recettes.calcHistory === 'string') sauvegarde.calcHistory = recettes.calcHistory;
     }
     return {
-      stock: { state: JSON.stringify(stock) },
+      stock: stockVersDoc(stock, null, false),
       state: { state: JSON.stringify(reste), migreEquipe: true },
       calculs,
       sauvegarde,
@@ -233,7 +312,7 @@
     const [sState, sStock] = await Promise.all([col.doc('state').get(), col.doc('stock').get()]);
     if (!sStock.exists) return { deja: true };
     const reste = sState.exists && sState.data().state ? JSON.parse(sState.data().state) : {};
-    const stock = JSON.parse(sStock.data().state || '{}');
+    const stock = docVersStock(sStock.data()) || {};
     const etat = assembler(reste, stock);
     const sCalculs = await db.collection('calculs').get();
     const calculs = [];
@@ -256,5 +335,6 @@
     ADMIN_UID, CHAMPS_STOCK, estAdmin, separer, assembler, fusionnerStock, signerNouvelles,
     statut, dispo, passagesSousSeuil, calculVersDoc, docVersCalcul, peutSupprimer,
     preparerMigration, migrerBase, annulerMigration,
+    docVersStock, stockVersDoc, docApres, docProtege, trierHistorique,
   };
 });

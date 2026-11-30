@@ -50,6 +50,9 @@
     return { etat: e, total };
   }
 
+  const lireTexte = (data) => (data && data.state ? JSON.parse(data.state) : null);
+  const ecrireTexte = (v) => ({ donnees: { state: JSON.stringify(v) }, options: null, etat: v });
+
   const MODULES = {
     fournil: {
       // après la migration « équipe », le stock du Fournil est dans boulangerie/stock
@@ -59,6 +62,9 @@
       get: () => (window.fournilAcces ? window.fournilAcces.jour.get() : S),
       set: (v, serveur) => { if (window.fournilAcces) window.fournilAcces.jour.set(v, serveur); else { S = v; normalizeState(); } },
       pret: () => !window.fournilAcces || window.fournilAcces.jour.pret(),
+      // boulangerie/stock range l'historique ligne par ligne : lecture / écriture par acces.js
+      lire: (data) => (window.fournilAcces ? window.fournilAcces.jour.lire(data) : lireTexte(data)),
+      ecrire: (v, avant) => (window.fournilAcces ? window.fournilAcces.jour.ecrire(v, avant) : ecrireTexte(v)),
       enregistrer: () => save(),
       afficher: () => { if (activeModule === 'fournil') render(); },
     },
@@ -87,11 +93,13 @@
           resultat = await base.runTransaction(async (tx) => {
             const ref = base.collection('boulangerie').doc(m.doc);
             const snap = await tx.get(ref);
-            const distant = snap.exists && snap.data().state ? JSON.parse(snap.data().state) : m.get();
+            const avant = snap.exists ? snap.data() : null;
+            const distant = (avant && (m.lire || lireTexte)(avant)) || m.get();
             if (distant.lastDate === auj) return { deja: true, etat: distant };
             const r = passerJours(distant, k, auj, m.prefixe);
-            tx.set(ref, { state: JSON.stringify(r.etat) });
-            return r;
+            const w = (m.ecrire || ecrireTexte)(r.etat, avant);
+            if (w.options) tx.set(ref, w.donnees, w.options); else tx.set(ref, w.donnees);
+            return { ...r, etat: w.etat };
           });
         } catch (e) {
           resultat = null; // hors ligne ou serveur injoignable : on applique sur l'appareil

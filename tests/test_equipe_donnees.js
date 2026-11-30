@@ -87,13 +87,16 @@ test('préparer la migration : stock séparé, calculs recopiés avec l’auteur
     recettes: { recipes: JSON.stringify(d.recettes), calcHistory: JSON.stringify(histo) },
   };
   const m = E.preparerMigration(docs, { maintenant: Date.UTC(2026, 10, 26) });
-  const stock = JSON.parse(m.stock.state);
+  const stock = E.docVersStock(m.stock);
   const reste = JSON.parse(m.state.state);
+  assert.equal(JSON.parse(m.stock.state).history, undefined, 'historique rangé ligne par ligne, pas dans state');
+  assert.equal(Object.keys(m.stock.historique).length, d.state.history.length);
   assert.deepEqual(stock.products, d.state.products);
-  assert.deepEqual(stock.history, d.state.history);
+  // le champ historique n'a pas d'ordre : comparé une fois trié (le plus récent d'abord)
+  assert.deepEqual(stock.history, E.trierHistorique(d.state.history));
   assert.equal(reste.products, undefined);
   assert.deepEqual(reste.tasks, d.state.tasks);
-  assert.deepEqual(E.assembler(reste, stock), { ...d.state });
+  assert.deepEqual(E.assembler(reste, stock), { ...d.state, history: E.trierHistorique(d.state.history) });
   assert.equal(m.calculs.length, 2);
   assert.ok(m.calculs.every((c) => c.doc.auteurUid === E.ADMIN_UID));
   assert.equal(m.sauvegarde.state, docs.state.state);

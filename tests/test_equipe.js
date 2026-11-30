@@ -42,7 +42,7 @@ async function ouvrir(t, { utilisateur, docs, migre = true, avecCalculs = true }
   w.toast = (m) => { toasts.push(m); t0(m); };
   return { a, d, w, doc: w.document, toasts };
 }
-const stock = (a) => JSON.parse(a.fake.docs.get('boulangerie/stock').state);
+const stock = (a) => E.docVersStock(a.fake.docs.get('boulangerie/stock'));
 const reste = (a) => JSON.parse(a.fake.docs.get('boulangerie/state').state);
 const ecritures = (a, chemin) => a.fake.writes.filter((x) => x.path === chemin);
 
@@ -113,7 +113,9 @@ test('équipe : ajouter et retirer du stock, signé de son prénom dans l’hist
   assert.equal(s.products.find((p) => p.id === 'croissant').stockReel, 66);
   assert.equal(s.products.find((p) => p.id === 'brioche').stockReel, 7);
   const lignes = s.history.filter((h) => h.par === 'Léa');
-  assert.deepEqual(lignes.map((h) => h.type).sort(), ['ajustement', 'retrait']);
+  // une ligne déjà envoyée n'est jamais changée par l'équipe : deux appuis = deux lignes « + 1 »
+  assert.deepEqual(lignes.map((h) => h.type).sort(), ['ajustement', 'ajustement', 'retrait']);
+  assert.equal(lignes.filter((h) => h.type === 'ajustement').reduce((t, h) => t + h.delta, 0), 2);
   assert.ok(lignes.every((h) => h.parUid === LEA.uid && h.t > 0));
   w.eval("sw('histo')");
   assert.match(doc.getElementById('histoList').textContent, /par Léa · \d\d:\d\d/);
@@ -136,7 +138,7 @@ test('deux personnes en même temps : les deux changements sont gardés', async 
   const autre = stock(a);
   autre.products.find((p) => p.id === 'croissant').stockReel -= 10;
   autre.history.unshift({ id: 'h_autre', type: 'retrait', pid: 'croissant', qty: 10, par: 'Sam' });
-  a.fake.externalSet('boulangerie/stock', { state: JSON.stringify(autre) });
+  a.fake.externalSet('boulangerie/stock', E.stockVersDoc(autre, null, false));
   doc.querySelector('.stock-rapide[data-id="croissant"] [data-sens="1"]').click();
   await a.pause(60);
   const s = stock(a);
@@ -231,12 +233,12 @@ test('alerte de seuil : aussi quand un autre appareil fait passer sous le seuil'
   w.eval("openModule('fournil');sw('stock')");
   const autre = stock(a);
   autre.products.find((p) => p.id === 'croissant').stockReel = 100;
-  a.fake.externalSet('boulangerie/stock', { state: JSON.stringify(autre) });
+  a.fake.externalSet('boulangerie/stock', E.stockVersDoc(autre, null, false));
   await w.fournilAcces.actualiser();
   await a.pause(20);
   assert.equal(doc.getElementById('alerteSeuil'), null);
   autre.products.find((p) => p.id === 'croissant').stockReel = 50;
-  a.fake.externalSet('boulangerie/stock', { state: JSON.stringify(autre) });
+  a.fake.externalSet('boulangerie/stock', E.stockVersDoc(autre, null, false));
   await w.fournilAcces.actualiser();
   await a.pause(20);
   assert.match(doc.getElementById('alerteSeuil').textContent, /Croissant : 4 dispo/);
@@ -351,4 +353,91 @@ test('équipe : ✏️ ajoute une production sans changer le seuil', async (t) =
   assert.equal(stock(a).history[0].par, 'Léa');
   assert.deepEqual(a.fake.refus, []);
   await a.pause(60);
+});
+
+// ---------- historique du stock protégé (seul l'administrateur supprime) ----------
+
+test('équipe : aucune ligne d’historique retirée ni changée, même en passant à côté de l’appli', async (t) => {
+  const { a, w } = await ouvrir(t, { utilisateur: LEA, docs: FICHE_LEA });
+  const avant = a.fake.docs.get('boulangerie/stock');
+  const n = Object.keys(avant.historique).length;
+  assert.ok(n > 0);
+  const ref = w.firebase.firestore().collection('boulangerie').doc('stock');
+  const vide = { state: avant.state, historique: {} };
+  // « Tout effacer » écrit directement : refusé
+  await assert.rejects(ref.set(vide), { code: 'permission-denied' });
+  // une ligne retirée : refusé
+  const moinsUne = { ...avant.historique };
+  delete moinsUne[Object.keys(moinsUne)[0]];
+  await assert.rejects(ref.set({ state: avant.state, historique: moinsUne }), { code: 'permission-denied' });
+  // une ligne changée : refusé
+  const k = Object.keys(avant.historique)[0];
+  await assert.rejects(ref.set({ historique: { [k]: '{}' } }, { merge: true }), { code: 'permission-denied' });
+  // ancien format (historique dans state) : refusé
+  await assert.rejects(ref.set({ state: JSON.stringify({ products: [], history: [], lastDate: null }) }), { code: 'permission-denied' });
+  assert.equal(Object.keys(a.fake.docs.get('boulangerie/stock').historique).length, n, 'historique intact');
+  // fonctions de l'appli : sans effet
+  w.eval("sw('histo')");
+  w.eval(`delHistoEntry(${JSON.stringify(k)})`);
+  w.eval('clearHisto()');
+  await a.pause(40);
+  assert.equal(Object.keys(a.fake.docs.get('boulangerie/stock').historique).length, n);
+  assert.ok(w.document.body.classList.contains('role-equipe'), 'boutons cachés par le style role-equipe');
+});
+
+test('équipe : plus de 630 lignes, la plus ancienne n’est pas retirée par son envoi', async (t) => {
+  const d = donneesDemo();
+  for (let i = 0; i < 640; i++) d.state.history.push({ id: `h_vieux_${i}`, date: '2025-01-01', type: 'recharge', pid: 'croissant', name: 'Croissant', emoji: '🥐', qty: 1 });
+  const m = E.preparerMigration({ state: { state: JSON.stringify(d.state) }, recettes: { recipes: '[]' } }, { maintenant: Date.now() });
+  const { a, doc } = await ouvrir(t, {
+    utilisateur: LEA,
+    docs: { ...FICHE_LEA, 'boulangerie/stock': m.stock, 'boulangerie/state': m.state },
+  });
+  const n = Object.keys(a.fake.docs.get('boulangerie/stock').historique).length;
+  doc.querySelector('.stock-rapide[data-id="croissant"] [data-sens="1"]').click();
+  await a.pause(60);
+  assert.deepEqual(a.fake.refus, [], 'envoi accepté');
+  assert.equal(Object.keys(a.fake.docs.get('boulangerie/stock').historique).length, n + 1, 'une ligne ajoutée, aucune retirée');
+  await a.pause(150);
+});
+
+test('administrateur : supprime une ligne et « Tout effacer » (seul à pouvoir)', async (t) => {
+  const { a, w } = await ouvrir(t);
+  w.eval("openModule('fournil');sw('histo')");
+  const k = Object.keys(a.fake.docs.get('boulangerie/stock').historique)[0];
+  w.eval(`delHistoEntry(${JSON.stringify(k)})`);
+  await a.pause(80);
+  assert.ok(!(k in a.fake.docs.get('boulangerie/stock').historique), 'ligne supprimée');
+  w.eval('clearHisto()');
+  await a.pause(80);
+  assert.equal(Object.keys(a.fake.docs.get('boulangerie/stock').historique).length, 0, 'tout effacé');
+  assert.deepEqual(a.fake.refus, []);
+});
+
+test('administrateur : stock à l’ancien format converti tout seul, avec sauvegarde, rien de perdu', async (t) => {
+  const d = donneesDemo();
+  const { stock: s0, reste } = E.separer(d.state);
+  const ancien = { state: JSON.stringify(s0) };
+  const { a } = await ouvrir(t, { docs: { 'boulangerie/stock': ancien, 'boulangerie/state': { state: JSON.stringify(reste), migreEquipe: true } } });
+  await a.pause(60);
+  const doc = a.fake.docs.get('boulangerie/stock');
+  assert.ok(E.docProtege(doc), 'converti au format ligne par ligne');
+  assert.deepEqual(E.docVersStock(doc).history, E.trierHistorique(s0.history), 'toutes les lignes gardées');
+  assert.deepEqual(E.docVersStock(doc).products, s0.products);
+  const sauv = [...a.fake.docs.keys()].filter((k) => k.startsWith('sauvegardes/avant-historique-'));
+  assert.equal(sauv.length, 1, 'une sauvegarde');
+  assert.equal(a.fake.docs.get(sauv[0]).stock, ancien.state, 'sauvegarde = ancien contenu exact');
+});
+
+test('équipe : stock encore à l’ancien format, l’appli n’y touche pas (attend la conversion)', async (t) => {
+  const d = donneesDemo();
+  const { stock: s0, reste } = E.separer(d.state);
+  const ancien = { state: JSON.stringify(s0) };
+  const { a, w, doc } = await ouvrir(t, { utilisateur: LEA, docs: { ...FICHE_LEA, 'boulangerie/stock': ancien, 'boulangerie/state': { state: JSON.stringify(reste) } } });
+  w.eval("sw('stock')");
+  doc.querySelector('.stock-rapide[data-id="croissant"] [data-sens="1"]').click();
+  await a.pause(60);
+  assert.equal(a.fake.docs.get('boulangerie/stock').state, ancien.state, 'rien d’écrit (refusé par les règles)');
+  assert.ok(a.fake.refus.some((r) => r.path === 'boulangerie/stock'));
+  await a.pause(150);
 });

@@ -8,6 +8,10 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import firebase from 'firebase/compat/app';
+import 'firebase/compat/firestore';
+
+const deleteField = () => firebase.firestore.FieldValue.delete();
 
 const require = createRequire(import.meta.url);
 const E = require('../../assets/js/equipe-donnees.js');
@@ -53,9 +57,10 @@ test('migration sur une copie : stock séparé, rien de perdu, sauvegarde faite,
   assert.equal(r.calculs, 1);
   await env.withSecurityRulesDisabled(async (ctx) => {
     const f = ctx.firestore();
-    const stock = JSON.parse((await f.doc('boulangerie/stock').get()).data().state);
+    const stock = E.docVersStock((await f.doc('boulangerie/stock').get()).data());
     const reste = JSON.parse((await f.doc('boulangerie/state').get()).data().state);
-    assert.deepEqual(E.assembler(reste, stock), d.state, 'stock + reste = état d’origine');
+    // historique rangé ligne par ligne (sans ordre) : comparé trié
+    assert.deepEqual(E.assembler(reste, stock), { ...d.state, history: E.trierHistorique(d.state.history) }, 'stock + reste = état d’origine');
     assert.equal(reste.products, undefined);
     const sauv = await f.collection('sauvegardes').get();
     assert.equal(sauv.size, 1);
@@ -75,7 +80,7 @@ test('retour à l’ancien format : l’état d’origine revient dans boulanger
   await env.withSecurityRulesDisabled(async (ctx) => {
     const f = ctx.firestore();
     assert.equal((await f.doc('boulangerie/stock').get()).exists, false);
-    assert.deepEqual(JSON.parse((await f.doc('boulangerie/state').get()).data().state), d.state);
+    assert.deepEqual(JSON.parse((await f.doc('boulangerie/state').get()).data().state), { ...d.state, history: E.trierHistorique(d.state.history) });
     assert.equal(JSON.parse((await f.doc('boulangerie/recettes').get()).data().calcHistory)[0].recipeName, 'Baguette');
   });
 });
@@ -108,12 +113,72 @@ test('équipe : stock lu et mis à jour, mais pas créé, supprimé ni détourn�
   await preparer();
   const f = db('lea');
   await assertSucceeds(f.doc('boulangerie/stock').get());
-  await assertSucceeds(f.doc('boulangerie/stock').set({ state: JSON.stringify({ products: [], history: [], lastDate: null }) }));
-  await assertFails(f.doc('boulangerie/stock').set({ state: '{}', autre: 1 }));
-  await assertFails(f.doc('boulangerie/stock').set({ state: 42 }));
+  // comme l'appli : le stock et ses nouvelles lignes seulement, en merge
+  await assertSucceeds(f.doc('boulangerie/stock').set({ state: JSON.stringify({ products: [], lastDate: null }), historique: { h_lea_1: '{"id":"h_lea_1"}' } }, { merge: true }));
+  await assertFails(f.doc('boulangerie/stock').set({ state: '{}', autre: 1 }, { merge: true }));
+  await assertFails(f.doc('boulangerie/stock').set({ state: 42 }, { merge: true }));
   await assertFails(f.doc('boulangerie/stock').delete());
   await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('boulangerie/stock').delete());
   await assertFails(f.doc('boulangerie/stock').set({ state: '{}' }), 'création réservée à la migration');
+});
+
+test('équipe : ne retire ni ne change aucune ligne de l’historique du stock (« Tout effacer » refusé)', async () => {
+  await preparer();
+  const f = db('lea');
+  const ref = f.doc('boulangerie/stock');
+  const avant = (await ref.get()).data();
+  const cles = Object.keys(avant.historique);
+  assert.ok(cles.length > 10);
+  // tout effacer : document remplacé sans lignes
+  await assertFails(ref.set({ state: avant.state, historique: {} }));
+  // tout effacer : ancien format (historique dans state)
+  await assertFails(ref.set({ state: JSON.stringify({ products: [], history: [], lastDate: null }) }));
+  // une ligne retirée
+  const moinsUne = { ...avant.historique };
+  delete moinsUne[cles[0]];
+  await assertFails(ref.set({ state: avant.state, historique: moinsUne }));
+  await assertFails(ref.update({ [`historique.${cles[0]}`]: deleteField() }));
+  // une ligne changée (quantité falsifiée)
+  await assertFails(ref.set({ historique: { [cles[0]]: '{"id":"x","qty":0}' } }, { merge: true }));
+  // champ historique remplacé par autre chose
+  await assertFails(ref.set({ state: avant.state, historique: 'rien' }));
+  // ajouter une ligne : permis
+  await assertSucceeds(ref.set({ state: avant.state, historique: { h_nouvelle: '{"id":"h_nouvelle"}' } }, { merge: true }));
+  const apres = (await ref.get()).data();
+  assert.equal(Object.keys(apres.historique).length, cles.length + 1);
+  cles.forEach((k) => assert.equal(apres.historique[k], avant.historique[k]));
+});
+
+test('équipe : document encore à l’ancien format, écriture refusée tant que l’administrateur ne l’a pas converti', async () => {
+  await preparer();
+  await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('boulangerie/stock').set({ state: JSON.stringify(E.separer(d.state).stock) }));
+  const f = db('lea');
+  await assertFails(f.doc('boulangerie/stock').set({ state: JSON.stringify({ products: [], history: [], lastDate: null }) }));
+  await assertFails(f.doc('boulangerie/stock').set({ state: '{}', historique: {} }, { merge: true }));
+});
+
+test('administrateur : supprime une ligne, « Tout effacer », conversion de l’ancien format', async () => {
+  await preparer();
+  const f = db(ADMIN);
+  const ref = f.doc('boulangerie/stock');
+  const avant = (await ref.get()).data();
+  const k = Object.keys(avant.historique)[0];
+  await assertSucceeds(ref.update({ [`historique.${k}`]: deleteField() }));
+  await assertSucceeds(ref.set({ state: avant.state, historique: {} }));
+  await assertSucceeds(ref.set({ state: JSON.stringify(E.separer(d.state).stock) }));
+  await assertSucceeds(f.doc('sauvegardes/avant-historique-1').set({ date: 'x', stock: '{}' }));
+});
+
+test('règles : un historique de 2000 lignes, l’équipe ajoute encore une ligne', async () => {
+  await preparer();
+  const historique = {};
+  for (let i = 0; i < 2000; i++) historique[`h_${1732000000000 + i}_x`] = JSON.stringify({ id: `h_${1732000000000 + i}_x`, date: '2026-11-01', type: 'recharge', pid: 'croissant', qty: 1 });
+  await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('boulangerie/stock').set({ state: JSON.stringify({ products: [], lastDate: null }), historique }));
+  const ref = db('lea').doc('boulangerie/stock');
+  await assertSucceeds(ref.set({ state: JSON.stringify({ products: [], lastDate: null }), historique: { h_2: '{"id":"h_2"}' } }, { merge: true }));
+  const moins = { ...historique };
+  delete moins.h_1732000001999_x;
+  await assertFails(ref.set({ state: '{}', historique: moins }));
 });
 
 test('équipe : tâches, Labo, recettes du Labo, Bureau, sauvegardes inaccessibles', async () => {

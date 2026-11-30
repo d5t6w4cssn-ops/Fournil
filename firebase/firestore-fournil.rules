@@ -7,6 +7,8 @@ rules_version = '2';
 // - Équipe : un compte qui a un document membres/{uid} (créé par l'administrateur seul).
 //   Il lit les recettes (sans les modifier), lit et écrit le stock du Fournil, lit tous les
 //   calculs enregistrés, crée les siens et ne supprime que les siens.
+//   Historique du stock : il AJOUTE des lignes, mais n'en retire ni n'en change aucune
+//   (pas de suppression de ligne, pas de « Tout effacer ») : administrateur seul.
 //   Il n'a AUCUN accès aux tâches, au Labo, au Bureau (boulangerie/state et boulangerie/labo).
 // - Tout le reste est refusé : visiteurs non connectés, comptes inconnus, autres collections.
 // Testées sur l'émulateur : tests/regles/test_regles.mjs (npm run test:regles).
@@ -28,12 +30,6 @@ service cloud.firestore {
     function estMembre() {
       return estAdmin() || estEquipe();
     }
-    // Contenu attendu d'un document « texte JSON » : un seul champ state, du texte.
-    function etatTexte() {
-      return request.resource.data.keys().hasOnly(['state'])
-        && request.resource.data.state is string
-        && request.resource.data.state.size() < 1000000;
-    }
 
     // Tâches, Bureau, notes… : administrateur seul.
     match /boulangerie/state {
@@ -48,11 +44,27 @@ service cloud.firestore {
       allow read: if estMembre();
       allow write: if estAdmin();
     }
+    // Historique du stock, une entrée par ligne (champ historique) : après l'écriture, toutes
+    // les lignes déjà enregistrées sont encore là, identiques. Le document doit déjà être au
+    // format « ligne par ligne » (converti par l'administrateur).
+    function historiqueIntact() {
+      return resource.data.get('historique', null) is map
+        && request.resource.data.get('historique', null) is map
+        && request.resource.data.historique.keys().hasAll(resource.data.historique.keys())
+        && resource.data.historique.diff(request.resource.data.historique).changedKeys().size() == 0;
+    }
+    function stockEquipe() {
+      return request.resource.data.keys().hasOnly(['state', 'historique'])
+        && request.resource.data.state is string
+        && request.resource.data.state.size() < 1000000
+        && historiqueIntact();
+    }
+
     // Stock du Fournil : l'équipe le lit et le met à jour (créé par la migration, administrateur).
     match /boulangerie/stock {
       allow read: if estMembre();
       allow create, delete: if estAdmin();
-      allow update: if estAdmin() || (estEquipe() && etatTexte());
+      allow update: if estAdmin() || (estEquipe() && stockEquipe());
     }
     // Autres documents de boulangerie (s'il y en a un jour) : administrateur seul.
     match /boulangerie/{autre} {

@@ -160,7 +160,7 @@
     p[c.champ] = arrondi(actuel + pas);
     const h = c.histo();
     const dernier = h[0];
-    if (dernier && dernier.type === 'ajustement' && dernier.pid === id && dernier.cat === cat && dernier.date === today() && Date.now() - (dernier.t || 0) < 120000 && (!window.fournilAcces || window.fournilAcces.estDeMoi(dernier))) {
+    if (dernier && dernier.type === 'ajustement' && dernier.pid === id && dernier.cat === cat && dernier.date === today() && Date.now() - (dernier.t || 0) < 120000 && (!window.fournilAcces || (window.fournilAcces.estDeMoi(dernier) && (!window.fournilAcces.peutRegrouper || window.fournilAcces.peutRegrouper(dernier))))) {
       dernier.delta = arrondi((dernier.delta || 0) + pas);
       dernier.qty = Math.abs(dernier.delta);
       dernier.t = Date.now();

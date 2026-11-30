@@ -13,6 +13,12 @@ Les dates sont celles de la mise en ligne (ou de la branche, si ce n'est pas enc
   (`boulangerie/recettes-labo`, même format, créée au premier ajout), avec les mêmes outils.
   Les recettes du Fournil ne bougent pas. Calculs enregistrés communs. Règles inchangées
   (le document est couvert par « autres documents : administrateur seul »).
+- **Sécurité : historique du stock protégé** : un compte équipe ne peut plus supprimer de
+  ligne ni tout effacer, même en passant à côté de l'appli. `boulangerie/stock` range
+  l'historique ligne par ligne (champ `historique`) ; les règles refusent à l'équipe tout
+  retrait ou changement de ligne. Conversion faite par l'appli du responsable à sa première
+  ouverture, avec une sauvegarde (`sauvegardes/avant-historique-…`). Pour l'équipe, deux
+  appuis rapides sur + font deux lignes (une ligne envoyée n'est plus modifiée).
 
 ## Nuit du 26 au 27 novembre 2026 (en ligne le 30 novembre 2026)
 

@@ -11,7 +11,21 @@ const ADMIN_UID = '7aqnISWywCZKEMiH7sYdsL14DI13';
  * tests que l'appli de l'équipe ne tente jamais un accès interdit. Les vraies règles sont
  * testées sur l'émulateur (tests/regles/).
  */
-function autorise(docs, uid, op, path, data) {
+// set(…, { merge: true }) de Firestore : les champs « map » sont fusionnés en profondeur.
+const estObjet = (v) => v && typeof v === 'object' && !Array.isArray(v);
+function fusionner(avant, donnees) {
+  const r = { ...avant };
+  Object.entries(donnees).forEach(([k, v]) => { r[k] = estObjet(v) && estObjet(avant[k]) ? fusionner(avant[k], v) : v; });
+  return r;
+}
+// Règle du stock pour l'équipe : lignes d'historique déjà enregistrées toutes présentes et identiques.
+function historiqueIntact(avant, apres) {
+  if (!avant || !estObjet(avant.historique) || !estObjet(apres.historique)) return false;
+  if (!Object.keys(apres).every((k) => k === 'state' || k === 'historique') || typeof apres.state !== 'string') return false;
+  return Object.entries(avant.historique).every(([k, v]) => Object.prototype.hasOwnProperty.call(apres.historique, k) && apres.historique[k] === v);
+}
+
+function autorise(docs, uid, op, path, data, options) {
   if (!uid) return false;
   if (uid === ADMIN_UID) return true;
   const fiche = docs.get(`membres/${uid}`);
@@ -19,7 +33,12 @@ function autorise(docs, uid, op, path, data) {
   if (col === 'membres') return op === 'lire' && id === uid;
   if (!fiche || fiche.role !== 'equipe') return false;
   if (path === 'boulangerie/recettes') return op === 'lire';
-  if (path === 'boulangerie/stock') return op === 'lire' || (op === 'ecrire' && docs.has(path));
+  if (path === 'boulangerie/stock') {
+    if (op === 'lire') return true;
+    if (op !== 'ecrire' || !docs.has(path)) return false;
+    const avant = docs.get(path);
+    return historiqueIntact(avant, options && options.merge ? fusionner(avant, data) : data);
+  }
   if (col === 'calculs') {
     if (op === 'lire') return true;
     if (op === 'ecrire') return !docs.has(path) && data && data.auteurUid === uid && data.auteurPrenom === fiche.prenom;
@@ -49,7 +68,7 @@ function createFakeFirebase(initialDocs = {}, { utilisateur } = {}) {
     refus.push({ op, path });
     return Promise.reject(Object.assign(new Error(`permission refusée : ${op} ${path}`), { code: 'permission-denied' }));
   };
-  const verifier = (op, path, data) => autorise(docs, user && user.uid, op, path, data);
+  const verifier = (op, path, data, options) => autorise(docs, user && user.uid, op, path, data, options);
   const later = (fn) => setTimeout(fn, 0);
   const enAttentePour = (path) => enAttente.some((e) => e.path === path);
   const snapshot = (path) => {
@@ -83,14 +102,13 @@ function createFakeFirebase(initialDocs = {}, { utilisateur } = {}) {
         return Promise.resolve(snapshot(path));
       },
       set(data, options) {
-        if (!verifier('ecrire', path, data)) return refuser('ecrire', path);
+        if (!verifier('ecrire', path, data, options)) return refuser('ecrire', path);
         writes.push({ path, data: JSON.parse(JSON.stringify(data)), options });
         if (echecs.length) {
           const code = echecs.shift();
           return Promise.reject(Object.assign(new Error(`refusé : ${code}`), { code }));
         }
-        const prev = options && options.merge ? docs.get(path) || {} : {};
-        docs.set(path, { ...prev, ...data });
+        docs.set(path, options && options.merge ? fusionner(docs.get(path) || {}, data) : { ...data });
         if (horsLigne) {
           return new Promise((resolve) => {
             enAttente.push({ path, resolve });
@@ -168,7 +186,8 @@ function createFakeFirebase(initialDocs = {}, { utilisateur } = {}) {
       const tx = { get: (ref) => ref.get(), set: (ref, data, options) => { ecritures.push([ref, data, options]); return tx; } };
       if (transactions.echecsRestants > 0) { transactions.echecsRestants -= 1; throw Object.assign(new Error('transaction refusée'), { code: 'aborted' }); }
       const r = await fn(tx);
-      ecritures.forEach(([ref, data, options]) => ref.set(data, options));
+      // un refus des règles fait échouer la transaction, comme avec le vrai Firestore
+      for (const [ref, data, options] of ecritures) await ref.set(data, options);
       return r;
     },
     enablePersistence(options) {

@@ -84,7 +84,7 @@ est rangé à part, pour que les règles puissent l'ouvrir à l'équipe sans ouv
 | Document | Champ | Contenu | Qui |
 |---|---|---|---|
 | `boulangerie/state` | `state`, `migreEquipe` | `S` **sans** `products`, `history`, `lastDate` | administrateur |
-| `boulangerie/stock` | `state` | `{ products, history, lastDate }` du Fournil | administrateur + équipe |
+| `boulangerie/stock` | `state`, `historique` | `state` : `{ products, lastDate }` (texte JSON) ; `historique` : une entrée par ligne, `{ [id]: texte JSON }` (ancien format : tout dans `state`, converti par l'administrateur avec une sauvegarde `sauvegardes/avant-historique-…`) | administrateur + équipe ; l'équipe ajoute des lignes, n'en retire ni n'en change aucune |
 | `boulangerie/labo` | `state` | inchangé | administrateur |
 | `boulangerie/recettes` | `recipes` (+ `calcHistory` gardé en secours, plus utilisé) | recettes | lecture : tous ; écriture : administrateur |
 | `calculs/{id}` | `auteurUid`, `auteurPrenom`, `timestamp`, `calcul` (texte JSON) | un calcul enregistré, partagé | lecture : tous ; création : chacun les siens ; suppression : les siens, ou tout pour l'administrateur |
