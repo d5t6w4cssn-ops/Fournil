@@ -683,3 +683,5 @@ body.role-equipe #mCorrect .groupe-seuil { display: none !important; }
 
 /* Croix des lignes « Production » (tâches effectuées), réservée au responsable */
 .task-histo-entry .tdel { min-width: 36px; min-height: 36px; margin: -8px -10px -8px 0; }
+/* Tâches : la dernière ligne (et sa croix) remonte au-dessus des boutons flottants */
+#tab-tasks, #ltab-ltasks { padding-bottom: 150px; }
