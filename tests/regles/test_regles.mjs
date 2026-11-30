@@ -116,13 +116,14 @@ test('équipe : stock lu et mis à jour, mais pas créé, supprimé ni détourn�
   await assertFails(f.doc('boulangerie/stock').set({ state: '{}' }), 'création réservée à la migration');
 });
 
-test('équipe : tâches, Labo, Bureau, sauvegardes inaccessibles', async () => {
+test('équipe : tâches, Labo, recettes du Labo, Bureau, sauvegardes inaccessibles', async () => {
   await preparer();
   const f = db('lea');
-  for (const chemin of ['boulangerie/state', 'boulangerie/labo', 'boulangerie/autre', 'sauvegardes/x']) {
+  for (const chemin of ['boulangerie/state', 'boulangerie/labo', 'boulangerie/recettes-labo', 'boulangerie/autre', 'sauvegardes/x']) {
     await assertFails(f.doc(chemin).get());
     await assertFails(f.doc(chemin).set({ state: '{}' }));
   }
+  await assertFails(f.doc('boulangerie/recettes-labo').set({ recipes: '[]' }, { merge: true }));
 });
 
 test('équipe : calculs partagés (lecture de tous, création à son prénom, suppression des siens seulement)', async () => {
@@ -150,6 +151,9 @@ test('administrateur : tout, y compris supprimer les calculs des autres et gére
     await assertSucceeds(f.doc(chemin).get());
   }
   await assertSucceeds(f.doc('boulangerie/recettes').set({ recipes: '[]' }, { merge: true }));
+  // Recettes du Labo : document créé au premier ajout, lu et écrit par l'administrateur
+  await assertSucceeds(f.doc('boulangerie/recettes-labo').set({ recipes: '[]' }, { merge: true }));
+  await assertSucceeds(f.doc('boulangerie/recettes-labo').get());
   await assertSucceeds(f.doc('calculs/c-admin').set(calcul(ADMIN, 'Patron')));
   await assertSucceeds(f.doc('membres/nouveau').set({ prenom: 'Nina', role: 'equipe' }));
   await assertSucceeds(f.doc('membres/nouveau').delete());

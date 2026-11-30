@@ -45,7 +45,9 @@ sans build ni dépendance à l'exécution). Le déploiement consiste à remplace
   Chaque document stocke du JSON sous forme de texte. Écoute en temps réel
   (`initFirebase` → `onSnapshot`), cache local par `localStorage` / `window.storage`.
 - **Recettes** : les écrans de Grigne (Bibliothèque, Calcul, Température, Levain, Hydratation,
-  Produit en croix), partagés entre Fournil et Labo (section `#tab-recettes`).
+  Produit en croix), même section `#tab-recettes` pour Fournil et Labo, mais deux bibliothèques :
+  Fournil = `boulangerie/recettes`, Labo = `boulangerie/recettes-labo` (même format, admin seul,
+  `choisirBibliotheque` dans `state.js`, appelé par `sw`/`swL`). Calculs enregistrés communs.
   - `recettes/src/` : fichiers de Grigne copiés **sans modification** (vérifié par
     `tests/test_recettes_grigne.js`) ; `recettes/adaptation/` : ce qui est propre à Fournil
     (`state.js` lit et écrit `boulangerie/recettes`, `pdf.js`, `echange.js`, `app.js`, `fournil.css`).

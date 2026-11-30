@@ -2,7 +2,19 @@
 
 Les dates sont celles de la mise en ligne (ou de la branche, si ce n'est pas encore en ligne).
 
-## Nuit du 26 au 27 novembre 2026 (branche `nuit-3`, pas encore en ligne)
+## 30 novembre 2026 (branche `corrections-30-11`, pas encore en ligne)
+
+- **Tâches → Production** : une croix « × » efface une ligne « Production » des tâches
+  effectuées (Fournil et Labo), après confirmation. Responsable seul ; le stock ne change pas.
+- **Magasin, carrousel « Base / jour » ↔ « Commande du jour »** : défilement natif aimanté,
+  qui marche dans les deux sens sur iPhone (Safari et appli installée) sans bloquer la page ;
+  les deux points sont cliquables. La vue choisie reste quand la carte est redessinée.
+- **Recettes du Labo séparées** : Labo → Recettes a sa propre bibliothèque
+  (`boulangerie/recettes-labo`, même format, créée au premier ajout), avec les mêmes outils.
+  Les recettes du Fournil ne bougent pas. Calculs enregistrés communs. Règles inchangées
+  (le document est couvert par « autres documents : administrateur seul »).
+
+## Nuit du 26 au 27 novembre 2026 (en ligne le 30 novembre 2026)
 
 - **Saisie rapide des calculs plus facile à trouver** : bouton « Saisie rapide des calculs »
   en haut de Recettes → Bibliothèque ; il ouvre le Calculateur, curseur dans le champ.

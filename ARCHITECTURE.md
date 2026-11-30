@@ -74,7 +74,8 @@ Projet `fournils-5e5d1`. Les documents de `boulangerie` rangent leur contenu sou
 |---|---|---|
 | `boulangerie/state` | `state` | l'état du Fournil et du Bureau (`S`) |
 | `boulangerie/labo` | `state` | l'état du Labo (`L`) |
-| `boulangerie/recettes` | `recipes`, `calcHistory` | recettes et historique des calculs (partagés Fournil et Labo) |
+| `boulangerie/recettes` | `recipes`, `calcHistory` | recettes du Fournil et historique des calculs (communs Fournil et Labo) |
+| `boulangerie/recettes-labo` | `recipes` | recettes du Labo (même format ; créé au premier ajout ; administrateur seul) |
 
 **Après la migration « équipe »** (Réglages → Équipe → « Préparer les données pour
 l'équipe », administrateur seul ; `migrerBase` dans `assets/js/equipe-donnees.js`) : le stock

@@ -84,6 +84,7 @@
     ecouter(col().doc('stock'), recevoirStock);
     ecouter(col().doc('labo'), recevoirLabo);
     ecouter(col().doc('recettes'), recevoirRecettes);
+    ecouter(col().doc('recettes-labo'), recevoirRecettesLabo);
     ecouter(base.collection('calculs'), recevoirCalculs);
     ecouter(base.collection('membres'), (snap) => {
       membres = [];
@@ -92,7 +93,7 @@
       if (f && f.prenom) a.prenom = String(f.prenom);
       if (typeof tab !== 'undefined' && tab === 'settings' && activeModule === 'fournil') carteEquipe();
     });
-    if (window.fournilSynchro) window.fournilSynchro.surveiller(base, ['state', 'stock', 'labo', 'recettes']);
+    if (window.fournilSynchro) window.fournilSynchro.surveiller(base, ['state', 'stock', 'labo', 'recettes', 'recettes-labo']);
   }
 
   function brancherEquipe() {
@@ -126,6 +127,10 @@
   }
   function recevoirRecettes(snap) {
     if (snap.exists && window.rcApplyRemote) window.rcApplyRemote(snap.data());
+  }
+  // Recettes du Labo (boulangerie/recettes-labo) : administrateur seul, comme tout le Labo.
+  function recevoirRecettesLabo(snap) {
+    if (snap.exists && window.rcApplyRemote) window.rcApplyRemote(snap.data(), 'labo');
   }
   function recevoirCalculs(snap) {
     const liste = [];
@@ -292,13 +297,14 @@
 
   /** Bouton Actualiser : relit tout depuis le serveur. */
   async function actualiser() {
-    const docs = a.role === 'admin' ? ['state', 'stock', 'labo', 'recettes'] : ['stock', 'recettes'];
+    const docs = a.role === 'admin' ? ['state', 'stock', 'labo', 'recettes', 'recettes-labo'] : ['stock', 'recettes'];
     const snaps = await Promise.all(docs.map((d) => col().doc(d).get({ source: 'server' })));
     docs.forEach((d, i) => {
       if (d === 'state') { recu.state = lire(snaps[i]); }
       if (d === 'stock') { recu.stock = lire(snaps[i]); if (a.mode === 'separe') baseStock = null; }
       if (d === 'labo') recevoirLabo(snaps[i]);
       if (d === 'recettes') recevoirRecettes(snaps[i]);
+      if (d === 'recettes-labo') recevoirRecettesLabo(snaps[i]);
     });
     composer('actualiser');
     if (window.fournilJour) window.fournilJour.verifier('labo');

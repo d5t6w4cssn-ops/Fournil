@@ -152,7 +152,7 @@
 
       <section class="guide-tool" id="g-recettes" aria-labelledby="g-recettes-t">
         <h3 id="g-recettes-t">Recettes</h3>
-        <p>Les recettes sont partagées entre le Fournil et le Labo. Outils : Bibliothèque, Calcul, Température de base, Levain, Hydratation, Produit en croix. « Mes recettes : exporter / importer » échange tes recettes avec Grigne.</p>
+        <p>Le Fournil et le Labo ont chacun leur bibliothèque de recettes (celle du Labo pour la pâtisserie) ; les calculs enregistrés sont communs. Outils : Bibliothèque, Calcul, Température de base, Levain, Hydratation, Produit en croix. « Mes recettes : exporter / importer » échange tes recettes avec Grigne.</p>
         <h4>Exemple</h4>
         <p class="guide-ex">Calcul → Baguette de tradition → Poids total 15 kg : le tampon affiche 15 kg de pâte et la liste à peser, en commençant par la farine.</p>
         <h4>Pièges courants</h4>
@@ -200,7 +200,7 @@
 
       <section class="guide-tool" id="g-labo" aria-labelledby="g-labo-t">
         <h3 id="g-labo-t">Labo pâtisserie</h3>
-        <p>Le Labo a son propre stock, son magasin, ses tâches et son historique, avec ses onglets en haut de l'écran. Dans le Labo, Stock, Recettes et Tâches de la barre du bas ouvrent ceux du Labo, et le bouton « Fournil » ramène au Fournil. Les recettes sont les mêmes que celles du Fournil.</p>
+        <p>Le Labo a son propre stock, son magasin, ses tâches et son historique, avec ses onglets en haut de l'écran. Dans le Labo, Stock, Recettes et Tâches de la barre du bas ouvrent ceux du Labo, et le bouton « Fournil » ramène au Fournil. Les recettes du Labo sont à part de celles du Fournil.</p>
         <h4>Exemple</h4>
         <p class="guide-ex">Labo → Stock → Tarte aux fraises : + pour chaque tarte sortie du four.</p>
         <h4>Pièges courants</h4>
@@ -384,7 +384,8 @@
       </div>
     </div>
 
-    <!-- Recettes — PARTAGÉES entre Fournil et Labo (mêmes données, temps réel).
+    <!-- Recettes — même écran pour le Fournil et le Labo, chacun sa bibliothèque
+         (boulangerie/recettes et boulangerie/recettes-labo ; calculs enregistrés communs).
          Écrans de Grigne : recettes/recettes.js et recettes/recettes.css (générés par tools/importer-grigne.mjs). -->
     <div class="section" id="tab-recettes">
     <div class="tabs" role="tablist" aria-label="Outils des recettes">
@@ -967,6 +968,8 @@ function swL(t){
   if(tabs[tmap[t]]) tabs[tmap[t]].classList.add('active');
   document.querySelectorAll('#laboModule .section').forEach(s=>s.classList.remove('active'));
   document.getElementById('tab-recettes').classList.remove('active');
+  // Recettes du Labo : même écran que le Fournil, mais sa propre bibliothèque.
+  if(t==='recettes'&&window.rcChoisirBibliotheque) window.rcChoisirBibliotheque('labo');
   const sec = t==='recettes' ? document.getElementById('tab-recettes') : document.getElementById('ltab-'+t);
   if(sec) sec.classList.add('active');
   // FAB labo
@@ -1265,6 +1268,7 @@ function sw(t){
   document.querySelectorAll('#fournilModule .section').forEach(s=>s.classList.remove('active'));
   document.getElementById('tab-recettes').classList.remove('active');
   document.getElementById('tab-'+t).classList.add('active');
+  if(t==='recettes'&&window.rcChoisirBibliotheque) window.rcChoisirBibliotheque('fournil');
   const hideFab=['stock','magasin','recettes','histo','calendrier'];
   document.getElementById('fab').classList.toggle('hidden',hideFab.includes(t));
   if(t==='tasks')genAutoTasks();

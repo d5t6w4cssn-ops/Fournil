@@ -7,10 +7,20 @@
 // Rôle « équipe » (assets/js/acces.js) : après la migration, les calculs enregistrés sont
 // partagés, un document par calcul dans la collection calculs/ (auteur et prénom) ; le champ
 // calcHistory n'est plus utilisé. L'équipe ne peut pas modifier les recettes.
+// Deux bibliothèques : celle du Fournil (boulangerie/recettes, champ recipes) et celle du
+// Labo (boulangerie/recettes-labo, champ recipes, même format ; créé au premier ajout).
+// Les écrans travaillent sur state.recipes, la bibliothèque ouverte (choisirBibliotheque).
+// Les calculs enregistrés restent communs (calcHistory de boulangerie/recettes ou calculs/).
 import { uid } from './core/text.js';
 
-const STORAGE_KEY = 'fournil-recettes-v1';
 const HISTORY_KEY = 'fournil-recettes-calc-history-v1';
+const BIBLIOTHEQUES = {
+  fournil: { doc: 'recettes', cache: 'fournil-recettes-v1' },
+  labo: { doc: 'recettes-labo', cache: 'fournil-recettes-labo-v1' },
+};
+let biblio = 'fournil'; // bibliothèque ouverte
+const recettesDe = { fournil: [], labo: [] }; // recettes de la bibliothèque fermée
+const dernieresDe = { fournil: null, labo: null }; // dernière version reçue du serveur
 
 export const state = {
   recipes: [],
@@ -46,9 +56,9 @@ const notify = (ok) => listeners.forEach((fn) => fn(ok));
 function fournilDb() {
   return typeof db !== 'undefined' && db ? db : null;
 }
-function docRecettes() {
+function docRecettes(nom = biblio) {
   const base = fournilDb();
-  return base ? base.collection('boulangerie').doc('recettes') : null;
+  return base ? base.collection('boulangerie').doc(BIBLIOTHEQUES[nom].doc) : null;
 }
 const lireCache = (key) => {
   try {
@@ -69,15 +79,17 @@ const ecrireCache = (key, value) => {
 
 /** Premier affichage depuis le cache de l'appareil ; Firestore prend le relais dès qu'il répond. */
 export function init() {
-  state.recipes = lireCache(STORAGE_KEY) || [];
+  recettesDe.fournil = lireCache(BIBLIOTHEQUES.fournil.cache) || [];
+  recettesDe.labo = lireCache(BIBLIOTHEQUES.labo.cache) || [];
+  state.recipes = recettesDe[biblio];
   state.history = lireCache(HISTORY_KEY) || [];
   state.loaded = true;
 }
 
-async function ecrire(champ, valeur, cacheKey) {
+async function ecrire(champ, valeur, cacheKey, nom) {
   if (!state.loaded) return false;
   ecrireCache(cacheKey, valeur);
-  const doc = docRecettes();
+  const doc = docRecettes(nom);
   if (!doc) {
     notify(false);
     return false;
@@ -89,7 +101,7 @@ async function ecrire(champ, valeur, cacheKey) {
   const renvoyer = () => doc.set(donnees, { merge: true });
   try {
     const envoi = renvoyer();
-    if (window.fournilSynchro) window.fournilSynchro.suivre(envoi, 'recettes', renvoyer);
+    if (window.fournilSynchro) window.fournilSynchro.suivre(envoi, BIBLIOTHEQUES[nom].doc, renvoyer);
     envoi.then(() => notify(true), () => notify(false));
     return true;
   } catch {
@@ -100,7 +112,6 @@ async function ecrire(champ, valeur, cacheKey) {
 
 const acces = () => window.fournilAcces || null;
 const message = (t) => { if (typeof toast === 'function') toast(t); };
-let dernieresRecettes = null; // dernière version reçue du serveur
 let partage = null; // calculs partagés (collection calculs/) ; null : ancien format
 let historiqueAncien = []; // champ calcHistory (ancien format)
 const envoyes = new Map(); // calculs déjà envoyés, pas encore revenus du serveur (id → calcul)
@@ -109,16 +120,16 @@ const envoyes = new Map(); // calculs déjà envoyés, pas encore revenus du ser
 export function saveRecipes() {
   const a = acces();
   if (a && !a.peutModifierRecettes()) {
-    if (dernieresRecettes) state.recipes = JSON.parse(JSON.stringify(dernieresRecettes));
+    if (dernieresDe[biblio]) state.recipes = JSON.parse(JSON.stringify(dernieresDe[biblio]));
     message('Les recettes sont en consultation seulement : demande au responsable pour les modifier.');
     return Promise.resolve(false);
   }
-  return ecrire('recipes', state.recipes, STORAGE_KEY);
+  return ecrire('recipes', state.recipes, BIBLIOTHEQUES[biblio].cache, biblio);
 }
 /** Enregistre l'historique des calculs. */
 export function saveHistory() {
   const a = acces();
-  if (!partage || !a) return ecrire('calcHistory', state.history, HISTORY_KEY);
+  if (!partage || !a) return ecrire('calcHistory', state.history, HISTORY_KEY, 'fournil');
   // calculs partagés : on compare avec la dernière liste reçue
   const connus = new Set(partage.map((c) => c.id));
   const ajoutes = state.history.filter((c) => !connus.has(c.id) && !envoyes.has(c.id));
@@ -156,29 +167,54 @@ export function appliquerCalculs(liste) {
   ecrireCache(HISTORY_KEY, state.history);
 }
 
+/** Bibliothèque ouverte : 'fournil' ou 'labo'. */
+export const bibliotheque = () => biblio;
+
+/**
+ * Ouvre la bibliothèque du Fournil ou celle du Labo (onglet Recettes de chaque module).
+ * Une saisie de recette en cours est abandonnée. Renvoie true si la bibliothèque a changé.
+ */
+export function choisirBibliotheque(nom) {
+  if (!BIBLIOTHEQUES[nom] || nom === biblio) return false;
+  recettesDe[biblio] = state.recipes;
+  biblio = nom;
+  state.recipes = recettesDe[nom];
+  state.adding = false;
+  state.editingId = null;
+  if (state.calc.recipeId && !state.recipes.some((r) => r.id === state.calc.recipeId)) state.calc.recipeId = null;
+  return true;
+}
+
 /** Vrai quand l'utilisateur est en train de modifier une recette (on ne change pas la liste sous ses doigts). */
 export const isEditing = () => state.adding || state.editingId !== null;
 
 /**
  * Données reçues de Firestore (écoute temps réel ou bouton Actualiser) : texte JSON des
- * champs recipes et calcHistory. Renvoie true si quelque chose a changé.
+ * champs recipes et calcHistory. nom : 'fournil' (boulangerie/recettes) ou 'labo'
+ * (boulangerie/recettes-labo, sans calcHistory). Renvoie true si l'écran ouvert a changé.
  */
-export function applyRemote(data) {
+export function applyRemote(data, nom = 'fournil') {
+  if (!BIBLIOTHEQUES[nom]) return false;
   let change = false;
   try {
     if (data && typeof data.recipes === 'string') {
       const r = JSON.parse(data.recipes);
       if (Array.isArray(r)) {
-        state.recipes = r;
-        dernieresRecettes = JSON.parse(JSON.stringify(r));
-        change = true;
+        dernieresDe[nom] = JSON.parse(JSON.stringify(r));
+        if (nom === biblio) {
+          state.recipes = r;
+          change = true;
+        } else {
+          recettesDe[nom] = r;
+        }
+        ecrireCache(BIBLIOTHEQUES[nom].cache, r);
       }
     }
   } catch {
     // texte illisible : on garde ce qu'on a
   }
   try {
-    if (data && typeof data.calcHistory === 'string') {
+    if (nom === 'fournil' && data && typeof data.calcHistory === 'string') {
       const h = JSON.parse(data.calcHistory);
       if (Array.isArray(h)) {
         historiqueAncien = h;
@@ -193,7 +229,6 @@ export function applyRemote(data) {
   }
   state.loaded = true;
   if (state.calc.recipeId && !state.recipes.some((r) => r.id === state.calc.recipeId)) state.calc.recipeId = null;
-  ecrireCache(STORAGE_KEY, state.recipes);
   ecrireCache(HISTORY_KEY, state.history);
   return change;
 }
@@ -204,7 +239,7 @@ export async function reloadFromServer() {
   if (!doc) return true; // hors ligne : on travaille sur ce qu'on a
   try {
     const snap = await doc.get({ source: 'server' });
-    if (snap.exists) applyRemote(snap.data());
+    if (snap.exists) applyRemote(snap.data(), biblio);
     return true;
   } catch {
     return false;

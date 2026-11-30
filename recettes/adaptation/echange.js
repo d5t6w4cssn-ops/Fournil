@@ -2,7 +2,7 @@
 // Repris tel quel de l'ancienne version de Fournil (mêmes règles, mêmes messages),
 // branché sur l'adaptation state.js. Les règles de lecture et de fusion suivent
 // celles de Grigne (src/js/core/export.js et sanitize.js).
-import { state, saveRecipes, reloadFromServer } from './state.js';
+import { state, saveRecipes, reloadFromServer, bibliotheque } from './state.js';
 import { esc, uid } from './core/text.js';
 
 // Format décrit dans docs/format-export.md (Grigne, version 2). Les règles de lecture
@@ -25,11 +25,13 @@ function exTb(v){
 }
 const pl = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
 
+// « fournil-recettes-… » pour le Fournil, « fournil-labo-recettes-… » pour le Labo.
+const prefixe = () => (bibliotheque() === 'labo' ? 'fournil-labo-recettes' : 'fournil-recettes');
 function exportFileName(d){
   const p = n => String(n).padStart(2, '0');
   // jour à l'heure de Paris (assets/js/date.js), sinon jour de l'appareil
-  if (window.FournilDate) return `fournil-recettes-${window.FournilDate.dateParis(d)}.json`;
-  return `fournil-recettes-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`;
+  if (window.FournilDate) return `${prefixe()}-${window.FournilDate.dateParis(d)}.json`;
+  return `${prefixe()}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`;
 }
 
 // Recettes de Fournil → objet au format Grigne v2. Une recette sans nom ou sans
@@ -181,7 +183,7 @@ function planMiseAJour(current, imported){
 function sauvegardeFileName(d){
   const p = n => String(n).padStart(2, '0');
   const jour = window.FournilDate ? window.FournilDate.dateParis(d) : `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-  return `fournil-recettes-sauvegarde-${jour}-${p(d.getHours())}h${p(d.getMinutes())}.json`;
+  return `${prefixe()}-sauvegarde-${jour}-${p(d.getHours())}h${p(d.getMinutes())}.json`;
 }
 
 function telecharger(data, fileName){

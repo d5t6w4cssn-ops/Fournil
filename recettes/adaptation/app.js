@@ -1,7 +1,8 @@
 // Point d'entrée du module Recettes de Fournil : les écrans de Grigne (copiés sans
 // modification dans recettes/src/ui) branchés sur boulangerie/recettes par state.js.
-// Partagé par le Fournil et le Labo (même section #tab-recettes, mêmes données).
-import { state, init, applyRemote, isEditing, onSaveStatus, appliquerCalculs } from './state.js';
+// Même section #tab-recettes pour le Fournil et le Labo, mais chacun sa bibliothèque
+// (state.js : boulangerie/recettes et boulangerie/recettes-labo).
+import { state, init, applyRemote, isEditing, onSaveStatus, appliquerCalculs, bibliotheque, choisirBibliotheque } from './state.js';
 import { renderLibrary } from './ui/library.js';
 import { renderCalculator } from './ui/calculator.js';
 import { renderTB } from './ui/tb.js';
@@ -25,6 +26,10 @@ const root = document.getElementById('tab-recettes');
 
 function render() {
   if (!root) return;
+  const labo = bibliotheque() === 'labo';
+  root.dataset.bibliotheque = bibliotheque();
+  const titre = document.querySelector('#panel-library .screen-title');
+  if (titre) titre.textContent = labo ? 'Bibliothèque du Labo' : 'Bibliothèque';
   root.querySelectorAll('.tabs [role=tab]').forEach((b) => {
     const active = b.dataset.tab === state.tab;
     b.classList.toggle('active', active);
@@ -80,9 +85,14 @@ if (root) {
   // Appelé par le script principal de Fournil à chaque nouvelle version de
   // boulangerie/recettes (écoute temps réel, bouton Actualiser). Pendant la saisie
   // d'une recette, on met les données à jour sans redessiner le formulaire.
-  window.rcApplyRemote = (data) => {
-    applyRemote(data);
+  // nom : 'fournil' (boulangerie/recettes, par défaut) ou 'labo' (boulangerie/recettes-labo).
+  window.rcApplyRemote = (data, nom = 'fournil') => {
+    applyRemote(data, nom);
     if (!isEditing()) render();
+  };
+  // Onglet Recettes du Fournil ('fournil') ou du Labo ('labo') : ouvre sa bibliothèque.
+  window.rcChoisirBibliotheque = (nom) => {
+    if (choisirBibliotheque(nom)) render();
   };
   // Calculs partagés (rôle « équipe », assets/js/acces.js) : liste reçue, ou null.
   window.rcAppliquerCalculs = (liste) => {
