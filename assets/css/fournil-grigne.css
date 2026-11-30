@@ -278,8 +278,9 @@ body.avec-nav .hdr-back { display: none; }
 .mtotal-pill { background: var(--ink); border-radius: 12px; }
 .mtotal-val { font-family: var(--serif); font-weight: 400; color: var(--cream); }
 .mtotal-lbl { color: var(--accent-line); }
-.mcard-dot { background: var(--line); }
-.mcard-dot.active { background: var(--accent); }
+.mcard-dot { background: radial-gradient(circle, var(--line) 3px, transparent 3.5px); }
+.mcard-dot.active { background: radial-gradient(circle, var(--accent) 3px, transparent 3.5px); }
+.mcard-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
 .mwarn { color: var(--err); font-size: 12px; }
 .mcontrols { gap: 10px; }
 .mctrl-group { min-width: 0; }

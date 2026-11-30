@@ -1100,24 +1100,16 @@ function renderLaboMagasin(){
             <button class="mc-btn" onclick="ladjM('commande',${escJ(p.id)},+1)">+</button>
           </div></div><div class="mtotal-pill"><div class="mtotal-val">${so}</div><div class="mtotal-lbl">Total</div></div></div></div>
       </div>
-      <div class="mcard-dots"><div class="mcard-dot active"></div><div class="mcard-dot"></div></div></div>
+      ${pointsCarrousel(p.name)}</div>
     </div>`;
   }).join('');
-  L.products.forEach(p=>initLSwipe(p.id));
+  L.products.forEach(p=>brancherCarrousel('lslides-'+p.id,lcs));
 }
 
 function ladjM(f,id,d){const i=document.getElementById('l'+f+'-'+id);const v=Math.max(0,(parseInt(i.value)||0)+d);i.value=v;lonChange(f,id,v);}
 function lonChange(f,id,val){clearTimeout(laboDbt[f+id]);if(String(val).trim()==='')return;laboDbt[f+id]=setTimeout(()=>{const p=L.products.find(x=>x.id===id);if(!p)return;p[f]=Math.max(0,parseInt(val)||0);saveL();},280);}
 
 const lcs={};
-function initLSwipe(id){
-  const s=document.getElementById('lslides-'+id);if(!s)return;
-  lcs[id]=0;let sx=0,drag=false;
-  s.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;drag=true;},{passive:true});
-  s.addEventListener('touchmove',e=>{if(!drag)return;e.preventDefault();},{passive:false});
-  s.addEventListener('touchend',e=>{if(!drag)return;drag=false;const dx=e.changedTouches[0].clientX-sx;const cur=lcs[id];if(dx<-40&&cur===0)setLSlide(id,1);else if(dx>40&&cur===1)setLSlide(id,0);},{passive:true});
-}
-function setLSlide(id,idx){lcs[id]=idx;const s=document.getElementById('lslides-'+id);if(s)s.style.transform=`translateX(${idx*-100}%)`;}
 
 function genLaboAutoTasks(){
   if(!L.tasks)L.tasks=[];
@@ -1417,12 +1409,12 @@ function renderMagasin(){
           </div>
         </div>
       </div>
-      <div class="mcard-dots"><div class="mcard-dot active" id="dot0-${esc(p.id)}"></div><div class="mcard-dot" id="dot1-${esc(p.id)}"></div></div>
+      ${pointsCarrousel(p.name)}
       </div>
       <div class="mwarn" id="mw-${esc(p.id)}" style="display:${over?'block':'none'}">⚠️ Dépasse le stock (${p.stockReel}u)</div>
     </div>`;
   }).join('');
-  S.products.forEach(p=>initSwipe(p.id));
+  S.products.forEach(p=>brancherCarrousel('slides-'+p.id,cs));
 }
 
 function adj(f,id,d){const i=document.getElementById(f+'-'+id);const v=Math.max(0,(parseInt(i.value)||0)+d);i.value=v;onChange(f,id,v);}
@@ -2595,24 +2587,23 @@ function wmo(c){
 }
 
 const cs={};
-function initSwipe(id){
-  const s=document.getElementById('slides-'+id);if(!s)return;
-  cs[id]=0;let sx=0,sy=0,drag=false;
-  s.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY;drag=true;},{passive:true});
-  s.addEventListener('touchmove',e=>{
-    if(!drag)return;const dx=e.touches[0].clientX-sx,dy=e.touches[0].clientY-sy;
-    if(Math.abs(dy)>Math.abs(dx)){drag=false;return;}
-    e.preventDefault();s.style.transition='none';s.style.transform=`translateX(calc(${cs[id]*-100}% + ${dx}px))`;
-  },{passive:false});
-  s.addEventListener('touchend',e=>{
-    if(!drag)return;drag=false;const dx=e.changedTouches[0].clientX-sx;s.style.transition='';
-    const cur=cs[id];if(dx<-40&&cur===0)setSlide(id,1);else if(dx>40&&cur===1)setSlide(id,0);else setSlide(id,cur);
-  },{passive:true});
+// Carrousel « Base / jour » ↔ « Commande du jour » des cartes du Magasin (Fournil et Labo).
+// Le glissement est le défilement natif du navigateur, aimanté sur chaque vue (scroll-snap) :
+// il marche dans les deux sens sur iPhone, laisse défiler la page de haut en bas et ne
+// gêne pas les boutons − / +. Les deux points sont des boutons. La vue choisie est gardée
+// quand la carte est redessinée (vues[id du conteneur] : 0 ou 1).
+function pointsCarrousel(nom){
+  return `<div class="mcard-dots">${['Base / jour','Commande du jour'].map((v,i)=>`<button type="button" class="mcard-dot${i?'':' active'}" data-vue="${i}" aria-label="${esc(v)} : ${esc(nom)}" aria-pressed="${i?'false':'true'}"></button>`).join('')}</div>`;
 }
-function setSlide(id,idx){
-  cs[id]=idx;const s=document.getElementById('slides-'+id);if(s)s.style.transform=`translateX(${idx*-100}%)`;
-  const d0=document.getElementById('dot0-'+id);const d1=document.getElementById('dot1-'+id);
-  if(d0)d0.classList.toggle('active',idx===0);if(d1)d1.classList.toggle('active',idx===1);
+function brancherCarrousel(idSlides,vues){
+  const s=document.getElementById(idSlides);if(!s)return;
+  const points=[...s.closest('.mcard-carousel').querySelectorAll('.mcard-dot')];
+  const marquer=i=>{vues[idSlides]=i;points.forEach((d,k)=>{d.classList.toggle('active',k===i);d.setAttribute('aria-pressed',String(k===i));});};
+  const aller=(i,doux)=>{const l=i*s.clientWidth;if(typeof s.scrollTo==='function')s.scrollTo({left:l,behavior:doux?'smooth':'auto'});else s.scrollLeft=l;marquer(i);};
+  points.forEach((d,i)=>d.addEventListener('click',()=>aller(i,true)));
+  s.addEventListener('scroll',()=>{const w=s.clientWidth;if(w)marquer(Math.round(s.scrollLeft/w)>0?1:0);},{passive:true});
+  const v=vues[idSlides]||0;
+  if(v&&s.clientWidth)aller(v,false);else marquer(0);
 }
 
 function onPdfSelect(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{pendingPdfUrl=e.target.result;const l=document.getElementById('pdfSelectedName');l.textContent='✓ '+f.name;l.style.display='block';};r.readAsDataURL(f);}
