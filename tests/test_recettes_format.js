@@ -49,17 +49,21 @@ test("ajouter une recette depuis l'écran Grigne garde le format et ne touche pa
   w.close();
 });
 
-test('le Labo voit les mêmes recettes, et une mise à jour venue du serveur est affichée', async () => {
+test('le Labo a sa propre bibliothèque ; une mise à jour du serveur est affichée dans chaque module', async () => {
   const a = await chargerAppli({ recettes: EXISTANTES });
   const w = a.window;
   const doc = w.document;
   w.eval("openModule('labo');swL('recettes')");
   await a.pause(10);
   assert.ok(doc.getElementById('tab-recettes').classList.contains('active'), 'section Recettes visible dans le Labo');
-  assert.match(doc.getElementById('rc-library-view').textContent, /Baguette[\s\S]*Brioche/);
-  // un autre appareil ajoute une recette
+  assert.doesNotMatch(doc.getElementById('rc-library-view').textContent, /Brioche/, 'recettes du Fournil absentes du Labo');
+  // un autre appareil ajoute une recette au Labo
+  w.rcApplyRemote({ recipes: JSON.stringify([{ id: 'p1', name: 'Pâte sucrée', ingredients: [ing('a', 'Farine T55', 500)], notes: '' }]) }, 'labo');
+  assert.match(doc.getElementById('rc-library-view').textContent, /Pâte sucrée/);
+  // … et une au Fournil : visible dans le Fournil
+  w.eval("openModule('fournil');sw('recettes')");
   w.rcApplyRemote({ recipes: JSON.stringify([...EXISTANTES, { id: 'r3', name: 'Fougasse', ingredients: [ing('a', 'Farine T65', 1000)], notes: '' }]) });
-  assert.match(doc.getElementById('rc-library-view').textContent, /Fougasse/);
+  assert.match(doc.getElementById('rc-library-view').textContent, /Baguette[\s\S]*Fougasse/);
   w.close();
 });
 
