@@ -679,3 +679,6 @@ body.role-equipe #mCorrect .groupe-seuil { display: none !important; }
 .equipe-liste { list-style: none; margin: 0 0 12px; padding: 0; }
 .equipe-liste li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .equipe-liste small { color: var(--muted); }
+
+/* Croix des lignes « Production » (tâches effectuées), réservée au responsable */
+.task-histo-entry .tdel { min-width: 36px; min-height: 36px; margin: -8px -10px -8px 0; }

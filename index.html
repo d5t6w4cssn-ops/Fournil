@@ -1166,7 +1166,7 @@ function renderLaboHistoTaches(){
   const el=document.getElementById('lHistoTachesList');if(!el)return;
   if(!L.histoTaches||!L.histoTaches.length){el.innerHTML='';return;}
   const byCat={};L.histoTaches.forEach(h=>{const c=h.cat||'general';if(!byCat[c])byCat[c]=[];byCat[c].push(h);});
-  el.innerHTML=Object.entries(byCat).map(([cat,items])=>`<div style="margin-bottom:16px"><div class="tgroup-lbl">${esc(CAT_LABELS[cat]||cat)}</div>${items.slice(0,20).map(h=>`<div class="task-histo-entry"><span class="task-cat-badge cat-${esc(h.cat)}" style="flex-shrink:0">${h.date.slice(5)}</span><span class="task-histo-text">${esc(h.text)}</span><span class="task-histo-time">${esc(h.time)}</span></div>`).join('')}</div>`).join('');
+  el.innerHTML=Object.entries(byCat).map(([cat,items])=>`<div style="margin-bottom:16px"><div class="tgroup-lbl">${esc(CAT_LABELS[cat]||cat)}</div>${items.slice(0,20).map(h=>`<div class="task-histo-entry"><span class="task-cat-badge cat-${esc(h.cat)}" style="flex-shrink:0">${h.date.slice(5)}</span><span class="task-histo-text">${esc(h.text)}</span><span class="task-histo-time">${esc(h.time)}</span>${cat==='production'&&peutEffacerProduction()?boutonEffacerProduction('delLaboHistoTache',L.histoTaches,h):''}</div>`).join('')}</div>`).join('');
 }
 
 function renderLaboHisto(){
@@ -2674,6 +2674,7 @@ function renderHistoTaches() {
     if(!byCat[c])byCat[c]=[];
     byCat[c].push(h);
   });
+  const effacable=peutEffacerProduction();
   el.innerHTML=Object.entries(byCat).map(([cat,items])=>`
     <div style="margin-bottom:16px">
       <div class="tgroup-lbl">${esc(CAT_LABELS[cat]||cat)}</div>
@@ -2682,8 +2683,34 @@ function renderHistoTaches() {
           <span class="task-cat-badge cat-${esc(h.cat)}" style="flex-shrink:0">${h.date.slice(5)}</span>
           <span class="task-histo-text">${esc(h.text)}</span>
           <span class="task-histo-time">${esc(h.time)}</span>
+          ${effacable&&cat==='production'?boutonEffacerProduction('delHistoTache',S.histoTaches,h):''}
         </div>`).join('')}
     </div>`).join('');
+}
+
+// Lignes « Production » des tâches effectuées : l'administrateur peut en effacer une.
+// C'est seulement l'historique : le stock ne change pas.
+function peutEffacerProduction(){return !window.fournilAcces||window.fournilAcces.role()==='admin';}
+function cleHistoTache(liste,h){return h.id?String(h.id):'#'+liste.indexOf(h);}
+function boutonEffacerProduction(fn,liste,h){return `<button class="tdel" aria-label="Effacer cette ligne de production" onclick="${fn}(${escJ(cleHistoTache(liste,h))})">×</button>`;}
+function retirerHistoTache(liste,cle){
+  if(!Array.isArray(liste))return null;
+  const i=cle.startsWith('#')?Number(cle.slice(1)):liste.findIndex(h=>String(h.id)===cle);
+  const h=liste[i];
+  if(!h||h.cat!=='production')return null;
+  if(!confirm('Effacer cette ligne de production ?\n\n« '+h.text+' »\n\nLe stock ne change pas.'))return null;
+  liste.splice(i,1);
+  return h;
+}
+function delHistoTache(cle){
+  if(!peutEffacerProduction())return;
+  if(!retirerHistoTache(S.histoTaches,cle))return;
+  save();renderHistoTaches();toast('Ligne effacée');
+}
+function delLaboHistoTache(cle){
+  if(!peutEffacerProduction())return;
+  if(!retirerHistoTache(L.histoTaches,cle))return;
+  saveL();renderLaboHistoTaches();toast('Ligne effacée');
 }
 
 // Fenêtres annoncées comme telles aux lecteurs d'écran (audit d'accessibilité)
