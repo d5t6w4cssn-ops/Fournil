@@ -814,7 +814,11 @@ let histSeq=0;
 // Affichage d'une ligne d'historique. Types d'origine : sortie, recharge. Ajoutés pour le
 // stock : ajustement (boutons − / +, delta signé), retrait (avec motif), raz (remise à zéro),
 // saisie (saisie rapide : plusieurs produits en une fois, détail dans lignes).
-const MOTIFS_RETRAIT={perte:'Perte',casse:'Casse',don:'Don',degustation:'Dégustation',autre:'Autre'};
+// Motif (champ motif, lignes écrites depuis le 1er décembre 2026, produits du Fournil et du Labo) :
+// tout ajout est « production », un retrait est « plaquage » par défaut (ou un autre motif choisi).
+// Les lignes plus anciennes n'ont pas de motif et gardent leur libellé d'origine.
+const MOTIFS_RETRAIT={plaquage:'Plaquage',perte:'Perte',casse:'Casse',don:'Don',degustation:'Dégustation',autre:'Autre'};
+function nomMotif(m){return m==='production'?'Production':(MOTIFS_RETRAIT[m]||'Autre');}
 function fmtQ(n){const v=Math.round((Number(n)||0)*1000)/1000;return String(v).replace('.',',');}
 function histoClasse(h){
   if(h.type==='sortie'||h.type==='retrait'||h.type==='raz')return 'sortie';
@@ -825,11 +829,11 @@ function histoClasse(h){
 function histoLibelle(h){
   switch(h.type){
     case 'sortie':return '🌡️ Sorti';
-    case 'recharge':return '📦 Rechargé';
-    case 'ajustement':return '± Ajusté à la main';
+    case 'recharge':return h.motif==='production'?'📦 Production':'📦 Rechargé';
+    case 'ajustement':return h.motif?((h.delta||0)<0?'➖ ':'📦 ')+nomMotif(h.motif):'± Ajusté à la main';
     case 'retrait':return '➖ Retiré · '+(MOTIFS_RETRAIT[h.motif]||'Autre')+(h.note?' — '+h.note:'');
     case 'raz':return '0 Stock remis à zéro';
-    case 'saisie':return '⚡ Saisie rapide · '+(h.lignes||[]).map(l=>(l.delta<0?'−':'+')+fmtQ(Math.abs(l.delta))+' '+l.name+(l.nouveau?' (nouveau)':'')).join(', ');
+    case 'saisie':return '⚡ Saisie rapide · '+(h.lignes||[]).map(l=>(l.delta<0?'−':'+')+fmtQ(Math.abs(l.delta))+' '+l.name+(l.nouveau?' (nouveau)':'')+(l.motif&&l.delta<0?' ('+nomMotif(l.motif).toLowerCase()+')':'')).join(', ');
     default:return String(h.type||'');
   }
 }
@@ -840,9 +844,9 @@ function histoQuantite(h){
   if(h.type==='ajustement'){const d=h.delta||0;return (d<0?'− ':'+ ')+fmtQ(Math.abs(d))+u;}
   return (histoClasse(h)==='sortie'?'− ':'+ ')+fmtQ(h.qty)+u;
 }
-function addHist(type,p,qty){
+function addHist(type,p,qty,extra){
   if(!S.history) S.history=[];
-  S.history.unshift({id:'h_'+Date.now()+'_'+(histSeq++),date:today(),type,pid:p.id,name:p.name,emoji:p.emoji,qty});
+  S.history.unshift({id:'h_'+Date.now()+'_'+(histSeq++),date:today(),type,pid:p.id,name:p.name,emoji:p.emoji,qty,...(extra||{})});
   if(S.history.length>630) S.history=S.history.slice(0,630);
 }
 
@@ -859,9 +863,9 @@ function checkDayLabo() {
   saveL();
 }
 
-function addLaboHist(type,p,qty){
+function addLaboHist(type,p,qty,extra){
   if(!L.history) L.history=[];
-  L.history.unshift({id:'lh_'+Date.now()+'_'+(histSeq++),date:today(),type,pid:p.id,name:p.name,emoji:p.emoji,qty});
+  L.history.unshift({id:'lh_'+Date.now()+'_'+(histSeq++),date:today(),type,pid:p.id,name:p.name,emoji:p.emoji,qty,...(extra||{})});
   if(L.history.length>630) L.history=L.history.slice(0,630);
 }
 
@@ -1062,7 +1066,7 @@ function saveCorrect(){
     const p=L.products.find(x=>x.id===laboCorrectId);if(!p)return;
     const ajout=Math.max(0,parseInt(document.getElementById('mc-stock').value)||0);
     p.seuil=Math.max(0,entierOu(document.getElementById('mc-seuil').value,5));
-    if(ajout>0){p.stockReel+=ajout;addLaboHist('recharge',p,ajout);}
+    if(ajout>0){p.stockReel+=ajout;addLaboHist('recharge',p,ajout,{motif:'production',t:Date.now()});}
     // Marquer tâche auto comme faite si réappro depuis tâche
     const t=L.tasks&&L.tasks.find(t=>t.auto&&t.pid===laboCorrectId&&!t.done);
     if(t) t.done=true;
@@ -1072,7 +1076,7 @@ function saveCorrect(){
     const p=S.products.find(x=>x.id===correctId);if(!p)return;
     const ajout=Math.max(0,parseInt(document.getElementById('mc-stock').value)||0);
     p.seuil=Math.max(0,entierOu(document.getElementById('mc-seuil').value,5));
-    if(ajout>0){p.stockReel=p.stockReel+ajout;addHist('recharge',p,ajout);}
+    if(ajout>0){p.stockReel=p.stockReel+ajout;addHist('recharge',p,ajout,{motif:'production',t:Date.now()});}
     closeM('mCorrect');save();refresh(p);genAutoTasks();
     toast(ajout>0?'+ '+ajout+' ajouté au stock ✓':'Seuil mis à jour ✓');
   }
@@ -1159,9 +1163,7 @@ function addLaboTask(){const v=document.getElementById('taskInput').value.trim()
 
 function renderLaboHistoTaches(){
   const el=document.getElementById('lHistoTachesList');if(!el)return;
-  if(!L.histoTaches||!L.histoTaches.length){el.innerHTML='';return;}
-  const byCat={};L.histoTaches.forEach(h=>{const c=h.cat||'general';if(!byCat[c])byCat[c]=[];byCat[c].push(h);});
-  el.innerHTML=Object.entries(byCat).map(([cat,items])=>`<div style="margin-bottom:16px"><div class="tgroup-lbl">${esc(CAT_LABELS[cat]||cat)}</div>${items.slice(0,20).map(h=>`<div class="task-histo-entry"><span class="task-cat-badge cat-${esc(h.cat)}" style="flex-shrink:0">${h.date.slice(5)}</span><span class="task-histo-text">${esc(h.text)}</span><span class="task-histo-time">${esc(h.time)}</span>${cat==='production'&&peutEffacerProduction()?boutonEffacerProduction('delLaboHistoTache',L.histoTaches,h):''}</div>`).join('')}</div>`).join('');
+  el.innerHTML=htmlHistoTaches(L.histoTaches,productionStock(L.history,L.productionCachee),'delLaboHistoTache','delLaboProductionStock');
 }
 
 function renderLaboHisto(){
@@ -2645,7 +2647,7 @@ function confirmReappro() {
   const p = S.products.find(x=>x.id===reapproPid);
   if(!p) return;
   p.stockReel += qty;
-  addHist('recharge', p, qty);
+  addHist('recharge', p, qty, {motif:'production', t:Date.now()});
   // Marquer la tâche comme faite
   const t = S.tasks.find(t=>t.auto&&t.pid===reapproPid&&!t.done);
   if(t) t.done = true;
@@ -2658,27 +2660,54 @@ function confirmReappro() {
 function renderHistoTaches() {
   const el = document.getElementById('histoTachesList');
   if(!el) return;
-  if(!S.histoTaches||!S.histoTaches.length){
-    el.innerHTML='<div class="empty"><div class="empty-icon">✅</div>Aucune tâche archivée.</div>';
-    return;
-  }
-  // Grouper par catégorie
-  const byCat={};
-  S.histoTaches.forEach(h=>{
-    const c=h.cat||'general';
-    if(!byCat[c])byCat[c]=[];
-    byCat[c].push(h);
+  const html=htmlHistoTaches(S.histoTaches,productionStock(S.history,S.productionCachee),'delHistoTache','delProductionStock');
+  el.innerHTML=html||'<div class="empty"><div class="empty-icon">✅</div>Aucune tâche archivée.</div>';
+}
+
+// Production dans les tâches effectuées : les lignes de tâches « production » (commandes
+// clients validées, tâches de cette catégorie) et les ajouts au stock de motif « Production »,
+// lus directement dans l'historique du stock (aucune copie : les lignes ajoutées par l'équipe
+// apparaissent aussi). Effacer ici une ligne venue du stock la cache seulement dans les tâches
+// (liste productionCachee) : l'historique du stock et le stock ne changent pas.
+function heureHisto(h){
+  if(Number(h.t)>0)return Number(h.t);
+  const m=/_(\d{12,14})(?:_|$)/.exec(String(h.id||''));
+  if(m)return Number(m[1]);
+  const d=Date.parse((h.date||'')+'T'+(/^\d\d:\d\d$/.test(h.time||'')?h.time:'00:00'));
+  return Number.isNaN(d)?0:d;
+}
+function heureCourte(t){return t?new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}):'';}
+function productionStock(hist,cachees){
+  const cache=new Set(cachees||[]);const out=[];
+  (hist||[]).forEach(h=>{
+    if(!h||!h.id)return;
+    const t=heureHisto(h);
+    const ajout=(cle,q,p)=>{if(!cache.has(cle))out.push({cle,date:h.date,t,time:heureCourte(h.t?t:0),text:'+ '+fmtQ(q)+' '+((p.emoji?p.emoji+' ':'')+p.name),par:h.par});};
+    if(h.type==='saisie')(h.lignes||[]).forEach((l,i)=>{if(l.motif==='production'&&l.delta>0)ajout(h.id+'#'+i,l.delta,l);});
+    else if(h.motif==='production'&&h.type==='recharge')ajout(String(h.id),h.qty,h);
+    else if(h.motif==='production'&&h.type==='ajustement'&&(h.delta||0)>0)ajout(String(h.id),h.delta,h);
   });
+  return out;
+}
+function htmlHistoTaches(liste,stock,fnTache,fnStock){
+  liste=Array.isArray(liste)?liste:[];
+  const byCat={};
+  liste.forEach(h=>{const c=h.cat||'general';(byCat[c]=byCat[c]||[]).push({h,cle:cleHistoTache(liste,h),fn:fnTache,date:h.date,time:h.time,text:h.text,ordre:heureHisto(h)});});
+  if(byCat.production)byCat.production.forEach(x=>{x.source='Tâche';});
+  if(stock.length){
+    byCat.production=(byCat.production||[]).concat(stock.map(x=>({...x,fn:fnStock,source:'Stock',ordre:x.t})))
+      .sort((a,b)=>b.ordre-a.ordre);
+  }
   const effacable=peutEffacerProduction();
-  el.innerHTML=Object.entries(byCat).map(([cat,items])=>`
+  return Object.entries(byCat).map(([cat,items])=>`
     <div style="margin-bottom:16px">
       <div class="tgroup-lbl">${esc(CAT_LABELS[cat]||cat)}</div>
-      ${items.slice(0,20).map(h=>`
+      ${items.slice(0,cat==='production'?30:20).map(x=>`
         <div class="task-histo-entry">
-          <span class="task-cat-badge cat-${esc(h.cat)}" style="flex-shrink:0">${h.date.slice(5)}</span>
-          <span class="task-histo-text">${esc(h.text)}</span>
-          <span class="task-histo-time">${esc(h.time)}</span>
-          ${effacable&&cat==='production'?boutonEffacerProduction('delHistoTache',S.histoTaches,h):''}
+          <span class="task-cat-badge cat-${esc(cat)}" style="flex-shrink:0">${esc(String(x.date||'').slice(5))}</span>
+          <span class="task-histo-text">${x.source?`<span class="prod-source prod-${x.source==='Stock'?'stock':'tache'}">${esc(x.source)}</span> `:''}${esc(x.text)}${x.par?` <span class="prod-par">par ${esc(x.par)}</span>`:''}</span>
+          <span class="task-histo-time">${esc(x.time||'')}</span>
+          ${effacable&&cat==='production'?`<button class="tdel" aria-label="Effacer cette ligne de production" onclick="${x.fn}(${escJ(x.cle)})">×</button>`:''}
         </div>`).join('')}
     </div>`).join('');
 }
@@ -2687,7 +2716,6 @@ function renderHistoTaches() {
 // C'est seulement l'historique : le stock ne change pas.
 function peutEffacerProduction(){return !window.fournilAcces||window.fournilAcces.role()==='admin';}
 function cleHistoTache(liste,h){return h.id?String(h.id):'#'+liste.indexOf(h);}
-function boutonEffacerProduction(fn,liste,h){return `<button class="tdel" aria-label="Effacer cette ligne de production" onclick="${fn}(${escJ(cleHistoTache(liste,h))})">×</button>`;}
 function retirerHistoTache(liste,cle){
   if(!Array.isArray(liste))return null;
   const i=cle.startsWith('#')?Number(cle.slice(1)):liste.findIndex(h=>String(h.id)===cle);
@@ -2705,6 +2733,23 @@ function delHistoTache(cle){
 function delLaboHistoTache(cle){
   if(!peutEffacerProduction())return;
   if(!retirerHistoTache(L.histoTaches,cle))return;
+  saveL();renderLaboHistoTaches();toast('Ligne effacée');
+}
+function cacherProductionStock(etat,cle){
+  const x=productionStock(etat.history,etat.productionCachee).find(l=>l.cle===cle);
+  if(!x)return false;
+  if(!confirm('Effacer cette ligne de production ?\n\n« '+x.text+' »\n\nElle disparaît des tâches seulement : le stock et l\'historique du stock ne changent pas.'))return false;
+  etat.productionCachee=(etat.productionCachee||[]).concat(cle).slice(-1000);
+  return true;
+}
+function delProductionStock(cle){
+  if(!peutEffacerProduction())return;
+  if(!cacherProductionStock(S,cle))return;
+  save();renderHistoTaches();toast('Ligne effacée');
+}
+function delLaboProductionStock(cle){
+  if(!peutEffacerProduction())return;
+  if(!cacherProductionStock(L,cle))return;
   saveL();renderLaboHistoTaches();toast('Ligne effacée');
 }
 

@@ -507,6 +507,8 @@ body.avec-nav .hdr-back { display: none; }
 .saisie-badge { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-deep); font-size: 12px; font-weight: 700; }
 .saisie-nom { flex: 1; min-width: 0; min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font-size: 15px; }
 .saisie-stock { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+.saisie-motif { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+.saisie-motif select { min-height: 40px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font-size: 15px; }
 .saisie-stock strong { color: var(--ink); font-family: var(--serif); font-weight: 400; font-size: 17px; }
 .saisie-alerte, .saisie-erreur { color: var(--err); }
 .saisie-erreur { margin: 8px 0 0; font-size: 14px; }
@@ -683,5 +685,9 @@ body.role-equipe #mCorrect .groupe-seuil { display: none !important; }
 
 /* Croix des lignes « Production » (tâches effectuées), réservée au responsable */
 .task-histo-entry .tdel { min-width: 36px; min-height: 36px; margin: -8px -10px -8px 0; }
+/* Production dans les tâches effectuées : d'où vient la ligne (ajout au stock ou tâche) */
+.prod-source { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; letter-spacing: .02em; vertical-align: 1px; background: var(--line); color: var(--ink); }
+.prod-source.prod-stock { background: var(--green-light); color: var(--green); }
+.prod-par { font-size: 13px; color: var(--muted); }
 /* Tâches : la dernière ligne (et sa croix) remonte au-dessus des boutons flottants */
 #tab-tasks, #ltab-ltasks { padding-bottom: 150px; }

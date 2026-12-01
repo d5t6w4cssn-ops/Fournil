@@ -486,7 +486,7 @@
   garder('sw', ([t]) => (estEquipe() && ONGLETS_INTERDITS.includes(t) ? ['stock'] : undefined));
   garder('swL', () => (refuse() ? false : undefined));
   garder('swB', () => (refuse() ? false : undefined));
-  ['delHistoEntry', 'delHistoTache', 'delLaboHistoTache', 'clearHisto', 'delProduct', 'openEditProduct', 'saveProduct', 'moveProduct', 'addTask', 'openNotesPanel', 'saveL'].forEach((nom) => {
+  ['delHistoEntry', 'delHistoTache', 'delLaboHistoTache', 'delProductionStock', 'delLaboProductionStock', 'clearHisto', 'delProduct', 'openEditProduct', 'saveProduct', 'moveProduct', 'addTask', 'openNotesPanel', 'saveL'].forEach((nom) => {
     garder(nom, () => (estEquipe() ? false : undefined));
   });
   // ✏️ du Stock : l'équipe ajoute une production, mais ne change pas le seuil (réglage du responsable)

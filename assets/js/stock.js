@@ -4,6 +4,9 @@
 // 3. Saisie rapide en haut du Stock (voir saisie-rapide.js pour la reconnaissance du texte).
 // Les données gardent leur format ; l'historique reçoit des lignes de types ajustement,
 // retrait, raz et saisie (affichées par histoLibelle / histoQuantite du script principal).
+// Motifs (produits du Fournil et du Labo, pas les matières premières) : tout ajout est
+// « production » ; un retrait est « plaquage » par défaut (bouton −, et choix modifiable dans
+// « Retrait avec motif » et la saisie rapide).
 (() => {
   const CATEGORIES = {
     fournil: {
@@ -17,6 +20,7 @@
       unite: () => '',
       entier: true,
       majAffichage: (p) => refresh(p),
+      motifs: true,
     },
     labo: {
       nom: 'Labo',
@@ -28,6 +32,7 @@
       unite: () => '',
       entier: true,
       majAffichage: () => renderLaboStock(),
+      motifs: true,
     },
     matieres: {
       nom: 'Matières premières',
@@ -42,6 +47,9 @@
     },
   };
   const MAX_HISTO = 630;
+  const MOTIFS = [['plaquage', 'Plaquage'], ['perte', 'Perte'], ['casse', 'Casse'], ['don', 'Don'], ['degustation', 'Dégustation'], ['autre', 'Autre']];
+  const optionsMotif = (choix, avecPlaquage = true) => MOTIFS.filter(([v]) => avecPlaquage || v !== 'plaquage')
+    .map(([v, n]) => `<option value="${v}"${v === choix ? ' selected' : ''}>${n}</option>`).join('');
   function enregistrerFournil() {
     if (typeof genAutoTasks === 'function') genAutoTasks();
     else save();
@@ -164,9 +172,10 @@
       dernier.delta = arrondi((dernier.delta || 0) + pas);
       dernier.qty = Math.abs(dernier.delta);
       dernier.t = Date.now();
+      if (c.motifs) dernier.motif = dernier.delta > 0 ? 'production' : 'plaquage';
       if (dernier.delta === 0) h.shift();
     } else {
-      ajouterHisto(cat, { type: 'ajustement', cat, pid: id, name: p.name, emoji: p.emoji || '📦', delta: pas, qty: Math.abs(pas), unit: c.unite(p) || undefined, t: Date.now() });
+      ajouterHisto(cat, { type: 'ajustement', cat, pid: id, name: p.name, emoji: p.emoji || '📦', delta: pas, qty: Math.abs(pas), unit: c.unite(p) || undefined, motif: c.motifs ? (pas > 0 ? 'production' : 'plaquage') : undefined, t: Date.now() });
     }
     c.enregistrer();
     c.majAffichage(p);
@@ -184,10 +193,7 @@
       <div class="mgroup"><label for="srQte">Quantité à retirer${u ? ` (${esc(u)})` : ''}</label>
         <input class="minput" id="srQte" type="text" inputmode="decimal" autocomplete="off" placeholder="${c.entier ? 'ex. 3' : 'ex. 2,5'}"></div>
       <div class="mgroup"><label for="srMotif">Motif</label>
-        <select class="minput" id="srMotif">
-          <option value="perte">Perte</option><option value="casse">Casse</option><option value="don">Don</option>
-          <option value="degustation">Dégustation</option><option value="autre">Autre</option>
-        </select></div>
+        <select class="minput" id="srMotif">${c.motifs ? optionsMotif('plaquage') : optionsMotif('perte', false)}</select></div>
       <div class="mgroup"><label for="srNote">Précision (facultatif)</label><input class="minput" id="srNote" maxlength="120"></div>
       <p class="stock-alerte" id="srMsg" role="alert"></p>
       <div class="mactions">
@@ -430,6 +436,7 @@
             <select class="saisie-produit" data-champ="produitId" aria-label="Produit">${opts.join('')}</select>
             <button type="button" class="saisie-retirer" data-champ="supprimer" aria-label="Retirer cette ligne">×</button>
           </div>
+          ${l.sens === 'retirer' ? `<label class="saisie-motif">Motif <select data-champ="motif">${optionsMotif(l.motif || 'plaquage')}</select></label>` : '<p class="saisie-motif">Motif : Production</p>'}
           ${l.produitId === NOUVEAU ? `<div class="saisie-nouveau"><span class="saisie-badge">nouveau produit</span><input class="saisie-nom" data-champ="nouveauNom" aria-label="Nom du nouveau produit" value="${esc(l.nouveauNom)}"></div>` : ''}
           ${!pb && q > GRAND ? `<p class="saisie-alerte saisie-grand">Plus de 1\u202f000 pièces : vérifie la quantité.</p>` : ''}
           ${pb ? `<p class="saisie-erreur">${esc(pb)}</p>` : `<p class="saisie-stock">Stock : ${avant} → <strong>${apres}</strong>${brut < 0 ? ` <span class="saisie-alerte">(il n'y en a que ${avant} : le stock passera à 0, pas en dessous)</span>` : ''}</p>`}
@@ -459,6 +466,8 @@
         rendreApercu();
       };
       li.querySelector('[data-champ=supprimer]').onclick = () => { saisie.lignes = saisie.lignes.filter((x) => x !== l); saisie.confirme = false; rendreApercu(); };
+      const motif = li.querySelector('select[data-champ=motif]');
+      if (motif) motif.onchange = (e) => { l.motif = e.target.value; };
       const nom = li.querySelector('[data-champ=nouveauNom]');
       if (nom) nom.onchange = (e) => { l.nouveauNom = e.target.value; saisie.confirme = false; rendreApercu(); };
     });
@@ -500,7 +509,7 @@
       p.stockReel = apres;
       const delta = apres - avant;
       total += Math.abs(delta);
-      detail.push({ pid: p.id, name: p.name, emoji: p.emoji || '📦', delta, demande: l.sens === 'retirer' ? -q : q, nouveau: nouveau || undefined });
+      detail.push({ pid: p.id, name: p.name, emoji: p.emoji || '📦', delta, demande: l.sens === 'retirer' ? -q : q, nouveau: nouveau || undefined, motif: l.sens === 'retirer' ? (l.motif || 'plaquage') : 'production' });
     });
     ajouterHisto('fournil', { type: 'saisie', pid: '', name: 'Saisie rapide', emoji: '⚡', qty: total, lignes: detail, texte: saisie.texte || undefined });
     enregistrerFournil();
