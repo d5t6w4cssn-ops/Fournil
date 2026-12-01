@@ -2,7 +2,21 @@
 
 Les dates sont celles de la mise en ligne (ou de la branche, si ce n'est pas encore en ligne).
 
-## 30 novembre 2026 (branche `corrections-30-11`, pas encore en ligne)
+## 1er décembre 2026 (branche `production-plaquage`, pas encore en ligne)
+
+- **Motifs du stock** (Fournil et Labo) : tout ajout (+, ✏️, réappro, saisie rapide, dictée) est
+  noté « Production » ; un retrait est « Plaquage » par défaut (bouton −, « Retrait avec motif »,
+  lignes « moins » de la saisie rapide), modifiable avant de valider, et le choix revient à
+  « Plaquage » à chaque nouveau retrait. Champ `motif` sur les nouvelles lignes ; les anciennes
+  lignes et les matières premières ne changent pas. Marche pour l'équipe, règles inchangées.
+- **Tâches → Production** lit aussi l'historique du stock : chaque ajout y apparaît (étiquette
+  « Stock », avec le prénom), à côté des commandes clients et tâches cochées (étiquette « Tâche »).
+  La croix × sur une ligne « Stock » la cache seulement dans les tâches (`productionCachee`).
+- **Guide d'utilisation** mis à jour (rôle équipe, historique protégé, motifs, saisie rapide des
+  calculs, carrousel, recettes du Labo, PDF, allergènes, outils, changement de jour sans
+  fenêtre), avec une partie « Pour l'équipe ».
+
+## 30 novembre 2026 (branche `corrections-30-11`, en ligne le 1er décembre 2026)
 
 - **Tâches → Production** : une croix « × » efface une ligne « Production » des tâches
   effectuées (Fournil et Labo), après confirmation. Responsable seul ; le stock ne change pas.

@@ -8,6 +8,8 @@ statistiques).
 - **En ligne** : https://d5t6w4cssn-ops.github.io/Fournil/ (accès sur compte, aucune inscription libre).
 - **Technique** : une page HTML, du JavaScript natif et du CSS, sans étape de construction.
   Les données sont dans Firebase (Firestore) et restent disponibles hors ligne sur l'appareil.
+- **Mode d'emploi** : le guide d'utilisation est dans l'appli (bouton « ? »), avec une partie
+  « Pour l'équipe ».
 - **Fonctionnement détaillé** : voir [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Lancer le site en local
@@ -28,7 +30,7 @@ Firebase par une copie en mémoire (`tests/fake-firebase.js`).
 ```bash
 npm ci                              # dépendances de test uniquement (jsdom, Playwright, axe…)
 npx playwright install chromium     # navigateur pour les tests dans Chromium
-npm test                            # tous les tests (environ 120)
+npm test                            # tous les tests (environ 210)
 node --test tests/test_stock.js     # un seul fichier
 ```
 

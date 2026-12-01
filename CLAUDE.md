@@ -68,7 +68,10 @@ sans build ni dépendance à l'exécution). Le déploiement consiste à remplace
 
 - Réglages → « Remettre tout le stock à zéro » (Fournil, Labo, matières) : seules les quantités.
 - Sur chaque produit : − / + (une ligne d'historique `ajustement` regroupée) et « Retrait avec
-  motif » (`retrait` : perte, casse, don, dégustation, autre). Jamais sous 0 sans prévenir.
+  motif » (`retrait` : plaquage, perte, casse, don, dégustation, autre). Jamais sous 0 sans prévenir.
+- Motifs (produits Fournil et Labo, pas les matières) : tout ajout a `motif: 'production'` ; un
+  retrait `plaquage` par défaut. Tâches → Production lit ces ajouts dans l'historique du stock
+  (`productionStock`, `htmlHistoTaches`) ; la croix les cache via `productionCachee`.
 - Saisie rapide en haut du Stock (texte ou dictée) : reconnaissance dans
   `assets/js/saisie-rapide.js` (fonctions pures, `tests/test_saisie_rapide.js`), aperçu
   corrigeable, une seule écriture et une seule ligne d'historique `saisie`.

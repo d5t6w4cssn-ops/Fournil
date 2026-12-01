@@ -105,11 +105,16 @@ history[]      { id, date, type, pid, name, emoji, qty, par?, parUid?, t?, … }
                  par / parUid / t : prénom, compte et heure (ms) de qui a fait le mouvement
                  type : sortie, recharge, ajustement (delta), retrait (motif, note),
                         raz (remise à zéro), saisie (lignes[] de la saisie rapide)
+                 motif (depuis le 1er décembre 2026, produits Fournil / Labo) : production
+                        (tout ajout), plaquage (retrait par défaut), perte, casse, don,
+                        degustation, autre ; dans saisie, sur chaque ligne de lignes[]
 notes[]        { id, author, text, time, isVocal?, transcription?, audioUrl? }
                  message vocal : texte dicté seulement ; audioUrl = son des anciens messages
 boulangers[], freeNotes
 journal        { "AAAA-MM-JJ": { obs, produits: { idProduit: quantité } } }
 histoTaches[]  { id, text, cat, date, time }  200 lignes au plus
+productionCachee[]  clés des ajouts au stock cachés de Tâches → Production (id de ligne,
+                 ou id#rang pour une ligne de saisie rapide) ; l'historique n'est pas touché
 matieres[]     { id, name, emoji, unit, stock, seuil, conso, dlc, consoDuJour? }
 cmdClients[]   { id, nom, adresse, date, heure, detail, status, createdAt }
 seuilsCharge   { low, mid }

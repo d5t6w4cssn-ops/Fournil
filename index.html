@@ -105,26 +105,46 @@
     </div>
     <div class="sheet-body" tabindex="0">
       <nav class="guide-toc" aria-label="Sommaire du guide">
-        <a href="#g-premier">Premier pas</a><a href="#g-stock">Stock</a><a href="#g-saisie">Saisie rapide</a><a href="#g-magasin">Magasin</a><a href="#g-recettes">Recettes</a><a href="#g-feuilles">Feuilles de calcul</a><a href="#g-equipe">Équipe</a><a href="#g-taches">Tâches</a><a href="#g-historique">Historique</a><a href="#g-labo">Labo</a><a href="#g-matieres">Matières</a><a href="#g-fournisseurs">Fournisseurs</a><a href="#g-tournee">Tournée</a><a href="#g-journal">Journal</a><a href="#g-reglages">Réglages</a><a href="#g-synchro">Synchronisation</a><a href="#g-journee">Nouvelle journée</a>
+        <a href="#g-premier">Premier pas</a><a href="#g-pour-equipe">Pour l'équipe</a><a href="#g-stock">Stock</a><a href="#g-saisie">Saisie rapide</a><a href="#g-magasin">Magasin</a><a href="#g-recettes">Recettes</a><a href="#g-feuilles">Feuilles de calcul</a><a href="#g-equipe">Équipe</a><a href="#g-taches">Tâches</a><a href="#g-historique">Historique</a><a href="#g-labo">Labo</a><a href="#g-matieres">Matières</a><a href="#g-fournisseurs">Fournisseurs</a><a href="#g-tournee">Tournée</a><a href="#g-journal">Journal</a><a href="#g-reglages">Réglages</a><a href="#g-synchro">Synchronisation</a><a href="#g-journee">Changement de jour</a>
       </nav>
 
       <section class="guide-first" id="g-premier" aria-labelledby="g-premier-t">
         <h3 id="g-premier-t">Premier pas en 3 minutes</h3>
         <ol class="guide-steps">
           <li><strong>Choisis un écran.</strong> En bas (sur ordinateur, à gauche) : Stock, Recettes, Tâches, Labo, et « Plus » pour tout le reste (Magasin, Bureau, Réglages…).</li>
-          <li><strong>Entre ton stock du matin.</strong> Stock → Saisie rapide : tape « 40 viennoises, 300 croissants », touche « Voir l'aperçu », vérifie, puis « Enregistrer ».</li>
+          <li><strong>Entre ta production du matin.</strong> Stock → Saisie rapide : tape « 40 viennoises, 300 croissants », touche « Voir l'aperçu », vérifie, puis « Enregistrer ». Chaque ajout est noté « Production ».</li>
           <li><strong>Prépare la journée.</strong> Magasin : pour chaque produit, la base / jour (ce qui part chaque jour) et les commandes du jour. Le Stock affiche alors ce qui reste disponible.</li>
           <li><strong>Vérifie que c'est enregistré.</strong> En haut de l'écran, « Synchronisé » veut dire que tout est arrivé sur le serveur.</li>
         </ol>
       </section>
 
+      <section class="guide-tool" id="g-pour-equipe" aria-labelledby="g-pour-equipe-t">
+        <h3 id="g-pour-equipe-t">Pour l'équipe (Anaïs, Sarah)</h3>
+        <p>Tu te connectes avec ton propre compte. Tu as trois écrans : <strong>Stock</strong>, <strong>Historique</strong> et <strong>Recettes</strong>. Le reste (tâches, Labo, Bureau, Magasin, Réglages) est réservé au responsable.</p>
+        <ul class="guide-steps">
+          <li><strong>Tu as produit ?</strong> Stock → + sur le produit, ou ✏️ pour en ajouter plusieurs, ou la Saisie rapide (écrite ou dictée). C'est noté « Production » tout seul.</li>
+          <li><strong>Tu retires du stock ?</strong> − enlève une pièce, notée « Plaquage ». Pour plusieurs pièces, « Retrait avec motif » : « Plaquage » est déjà choisi ; change-le si c'est une perte, une casse, un don ou une dégustation.</li>
+          <li><strong>Tu prépares une pâte ?</strong> Recettes → « Saisie rapide des calculs » : écris « 30 pains sportifs à 400 g ». Tu obtiens les poids à peser, les allergènes, et un PDF à imprimer.</li>
+        </ul>
+        <h4>Exemple</h4>
+        <p class="guide-ex">Tu sors 24 croissants du four : Stock → ✏️ sur Croissant → 24 → Enregistrer. Dans l'Historique, la ligne dit « Production », avec ton prénom et l'heure.</p>
+        <h4>À savoir</h4>
+        <ul class="guide-traps">
+          <li>Chaque ligne de l'historique garde ton prénom et l'heure. Tu ne peux pas effacer une ligne de l'historique : en cas d'erreur, corrige avec + ou −, ou préviens le responsable.</li>
+          <li>Tu consultes les recettes sans pouvoir les modifier. Tu peux enregistrer tes calculs et supprimer les tiens.</li>
+          <li>Seul le responsable crée un nouveau produit : dans la Saisie rapide, choisis un produit de la liste.</li>
+        </ul>
+      </section>
+
       <section class="guide-tool" id="g-stock" aria-labelledby="g-stock-t">
         <h3 id="g-stock-t">Stock</h3>
-        <p>Chaque carte montre le stock disponible au congélateur (stock moins la base / jour et les commandes) et ce qui sort aujourd'hui. Sous chaque produit : − et + pour corriger d'une pièce, et « Retrait avec motif » pour une perte, une casse, un don ou une dégustation.</p>
+        <p>Chaque carte montre le stock disponible au congélateur (stock moins la base / jour et les commandes) et ce qui sort aujourd'hui. Sous chaque produit : + ajoute une pièce, − en retire une, et « Retrait avec motif » retire plusieurs pièces avec une raison.</p>
+        <p><strong>Motifs.</strong> Tout ce qu'on ajoute (+, ✏️, saisie rapide, dictée) est noté « Production ». Ce qu'on retire est noté « Plaquage », sauf si tu choisis un autre motif : perte, casse, don, dégustation ou autre. Les anciennes lignes de l'historique gardent leur libellé.</p>
         <h4>Exemple</h4>
-        <p class="guide-ex">Une plaque de 6 brioches tombe : « Retrait avec motif » sur Brioche, 6, motif « Casse ». Le stock baisse de 6 et l'historique garde la raison.</p>
+        <p class="guide-ex">Une plaque de 6 brioches tombe : « Retrait avec motif » sur Brioche, 6, change « Plaquage » en « Casse ». Le stock baisse de 6 et l'historique garde la raison.</p>
         <h4>Pièges courants</h4>
         <ul class="guide-traps">
+          <li>Le motif revient à « Plaquage » à chaque nouveau retrait : pense à le changer pour une perte ou une casse.</li>
           <li>Le stock ne descend jamais sous 0 : si tu retires plus que ce qu'il y a, l'appli te prévient avant.</li>
           <li>✏️ sert à ajouter une production et à régler le seuil d'alerte (0 possible).</li>
           <li>Quand un produit passe sous son seuil, un bandeau « Stock bas » s'affiche en haut du Stock, sur tous les téléphones.</li>
@@ -132,38 +152,51 @@
       </section>
 
       <section class="guide-tool" id="g-saisie" aria-labelledby="g-saisie-t">
-        <h3 id="g-saisie-t">Saisie rapide (texte ou voix)</h3>
-        <p>En haut du Stock : choisis AJOUTER ou RETIRER, puis écris ou dicte (bouton micro) tout en une fois. L'appli reconnaît chaque produit, même au pluriel, sans accents ou avec une petite faute, et montre un aperçu avant d'enregistrer.</p>
+        <h3 id="g-saisie-t">Saisie rapide du stock (texte ou voix)</h3>
+        <p>En haut du Stock du Fournil : choisis AJOUTER ou RETIRER, puis écris ou dicte (bouton micro) tout en une fois. L'appli reconnaît chaque produit, même au pluriel, sans accents ou avec une petite faute, et montre un aperçu avant d'enregistrer. Les lignes ajoutées sont notées « Production » ; chaque ligne retirée a un choix « Motif », réglé sur « Plaquage ».</p>
         <h4>Exemple</h4>
         <p class="guide-ex">« 40 viennoises, 50 chaussons, 200 pains au chocolat, 300 croissants » : quatre lignes, avec l'ancien et le nouveau stock. « Chausson » n'existe pas encore : il porte le badge « nouveau produit » et sera créé.</p>
         <h4>Pièges courants</h4>
         <ul class="guide-traps">
           <li>« -20 croissants » retire cette ligne, même en mode AJOUTER.</li>
           <li>Un nombre sans produit (« 25 ») ou un nom trop vague (« 30 pains ») est signalé : choisis le produit ou retire la ligne.</li>
+          <li>Seul le responsable peut créer un nouveau produit. Le Labo n'a pas de saisie rapide : utilise + ou ✏️.</li>
         </ul>
       </section>
 
       <section class="guide-tool" id="g-magasin" aria-labelledby="g-magasin-t">
         <h3 id="g-magasin-t">Magasin</h3>
-        <p>Pour chaque produit, la base / jour et les commandes du jour. Le total part du stock à la nouvelle journée.</p>
+        <p>Pour chaque produit, la base / jour et les commandes du jour. Le total part du stock au changement de jour. Chaque carte a deux vues, « Base / jour » et « Commande du jour » : glisse la carte du doigt vers la gauche ou la droite, ou touche l'un des deux points sous la carte. − et + changent la quantité de la vue affichée.</p>
         <h4>Exemple</h4>
-        <p class="guide-ex">Croissant : base 40, commande 6 du Café du Marché. Total 46 : demain matin, 46 croissants seront retirés du stock.</p>
+        <p class="guide-ex">Croissant : base 40 ; glisse vers « Commande du jour » et mets 6 pour le Café du Marché. Total 46 : demain matin, 46 croissants seront retirés du stock.</p>
+        <h4>Pièges courants</h4>
+        <ul class="guide-traps">
+          <li>Regarde le point en couleur sous la carte : il dit quelle vue tu modifies.</li>
+        </ul>
       </section>
 
       <section class="guide-tool" id="g-recettes" aria-labelledby="g-recettes-t">
-        <h3 id="g-recettes-t">Recettes</h3>
-        <p>Le Fournil et le Labo ont chacun leur bibliothèque de recettes (celle du Labo pour la pâtisserie) ; les calculs enregistrés sont communs. Outils : Bibliothèque, Calcul, Température de base, Levain, Hydratation, Produit en croix. « Mes recettes : exporter / importer » échange tes recettes avec Grigne.</p>
+        <h3 id="g-recettes-t">Recettes et outils</h3>
+        <p>Le Fournil et le Labo ont chacun leur bibliothèque. Celle du Fournil garde ses recettes ; celle du Labo, pour la pâtisserie, est vide au départ et a les mêmes outils. Les calculs enregistrés sont communs. « Mes recettes : exporter / importer » échange tes recettes avec Grigne.</p>
+        <ul class="guide-steps">
+          <li><strong>Calcul</strong> : les poids à peser pour la quantité de pâte voulue.</li>
+          <li><strong>Température de base</strong> : donne la température de l'eau de coulage, d'après la température de base de la recette, celle du fournil et celle de la farine.</li>
+          <li><strong>Levain</strong> : les quantités de levain, d'eau et de farine pour un rafraîchi.</li>
+          <li><strong>Hydratation</strong> : le total et le taux d'hydratation d'une pâte.</li>
+          <li><strong>Produit en croix</strong> : si A donne B, combien donne C.</li>
+        </ul>
         <h4>Exemple</h4>
         <p class="guide-ex">Calcul → Baguette de tradition → Poids total 15 kg : le tampon affiche 15 kg de pâte et la liste à peser, en commençant par la farine.</p>
         <h4>Pièges courants</h4>
         <ul class="guide-traps">
           <li>Garde le mot « farine » dans le nom de chaque farine : c'est la base des calculs.</li>
+          <li>Regarde le titre : « Bibliothèque » (Fournil) ou « Bibliothèque du Labo ». Une recette ajoutée dans le Labo n'apparaît pas dans le Fournil.</li>
         </ul>
       </section>
 
       <section class="guide-tool" id="g-feuilles" aria-labelledby="g-feuilles-t">
         <h3 id="g-feuilles-t">Feuilles de calcul : saisie rapide, PDF, allergènes</h3>
-        <p>En haut de Recettes → Calcul : écris ou dicte toutes les pièces à faire. Tu obtiens une feuille par recette, avec les poids exacts (sans arrondi) et les allergènes. Le bouton « PDF » télécharge une fiche à imprimer ; « Enregistrer » la garde dans les calculs enregistrés, partagés avec l'équipe.</p>
+        <p>Touche « Saisie rapide des calculs » en haut de la Bibliothèque (elle se trouve aussi en haut du Calcul). Écris ou dicte toutes les pièces à faire. Tu obtiens une feuille par recette, avec les poids exacts (sans arrondi) et les allergènes. Le bouton « PDF » télécharge une fiche à imprimer, avec son auteur et ses allergènes. « Enregistrer » la garde dans les calculs enregistrés, partagés avec l'équipe.</p>
         <h4>Exemple</h4>
         <p class="guide-ex">« 30 pains sportifs à 400 g, 20 campagnes à 500 g » : deux feuilles, une pour le pain sportif (12 kg de pâte), une pour la campagne (10 kg).</p>
         <h4>Pièges courants</h4>
@@ -174,35 +207,42 @@
       </section>
 
       <section class="guide-tool" id="g-equipe" aria-labelledby="g-equipe-t">
-        <h3 id="g-equipe-t">Équipe</h3>
-        <p>Les membres de l'équipe ont leur propre compte. Ils voient le Stock (ajouter, retirer), l'Historique du stock et les Recettes (consultation et calculs), mais ni les tâches, ni le Labo, ni le Bureau. Chaque mouvement de stock garde le prénom et l'heure.</p>
+        <h3 id="g-equipe-t">Équipe (pour le responsable)</h3>
+        <p>Anaïs et Sarah ont chacune leur compte. Elles voient le Stock (ajouter, retirer, saisie rapide, dictée), l'Historique du stock et les Recettes (consultation, calculs, feuilles et PDF). Elles ne voient ni les tâches, ni le Labo, ni le Bureau, ni le Magasin, ni les Réglages. Chaque mouvement de stock garde leur prénom et l'heure. Leurs ajouts apparaissent aussi dans tes Tâches → Production.</p>
+        <p>Elles ne peuvent pas supprimer une ligne de l'historique du stock ni utiliser « Tout effacer », ni dans l'appli, ni autrement : le serveur le refuse. Seul ton compte le peut.</p>
         <h4>Exemple</h4>
-        <p class="guide-ex">Réglages → Équipe : colle l'identifiant (UID) du compte créé dans la console Firebase et le prénom « Léa », puis « Ajouter ».</p>
+        <p class="guide-ex">Nouveau membre : Réglages → Équipe : colle l'identifiant (UID) du compte créé dans la console Firebase et le prénom, puis « Ajouter ».</p>
         <h4>Pièges courants</h4>
         <ul class="guide-traps">
           <li>Chacun ne supprime que ses propres calculs ; le responsable peut supprimer ceux de tout le monde.</li>
+          <li>Elles ne créent ni produit ni recette : c'est toi qui le fais.</li>
         </ul>
       </section>
 
       <section class="guide-tool" id="g-taches" aria-labelledby="g-taches-t">
         <h3 id="g-taches-t">Tâches et notes de l'équipe</h3>
         <p>Les tâches automatiques (« Réapprovisionner… ») apparaissent quand un produit passe sous son seuil. Les tâches du jour se rangent par catégorie. La bulle 💬 ouvre les notes de l'équipe : écrites, ou dictées avec le micro (seul le texte est gardé).</p>
+        <p><strong>Tâches effectuées → Production</strong> réunit deux sortes de lignes. Étiquette « Tâche » : les commandes clients et tâches de production cochées. Étiquette « Stock » : chaque ajout au stock, avec le prénom de qui l'a fait. La croix × efface une ligne après confirmation (responsable seulement) : le stock et l'historique du stock ne changent pas.</p>
         <h4>Exemple</h4>
         <p class="guide-ex">« + » → « Nettoyer le laminoir », catégorie Nettoyage. Une fois fait, coche-la : elle passe dans l'historique des tâches.</p>
       </section>
 
       <section class="guide-tool" id="g-historique" aria-labelledby="g-historique-t">
         <h3 id="g-historique-t">Historique et calendrier</h3>
-        <p>L'historique liste, jour par jour, les sorties, les rechargements, les retraits avec motif et les saisies rapides. Le calendrier colore chaque jour selon la charge des commandes.</p>
+        <p>L'historique liste, jour par jour, chaque mouvement du stock : sorties du jour, « Production », « Plaquage », retraits avec leur motif, saisies rapides. Chaque ligne dit qui l'a fait et à quelle heure. Le calendrier colore chaque jour selon la charge des commandes.</p>
         <h4>Exemple</h4>
         <p class="guide-ex">Touche « Croissant » dans les filtres pour ne voir que ses mouvements de la semaine.</p>
+        <h4>Pièges courants</h4>
+        <ul class="guide-traps">
+          <li>Seul le responsable peut supprimer une ligne (corbeille) ou tout effacer. Supprimer une ligne ne change pas le stock.</li>
+        </ul>
       </section>
 
       <section class="guide-tool" id="g-labo" aria-labelledby="g-labo-t">
         <h3 id="g-labo-t">Labo pâtisserie</h3>
-        <p>Le Labo a son propre stock, son magasin, ses tâches et son historique, avec ses onglets en haut de l'écran. Dans le Labo, Stock, Recettes et Tâches de la barre du bas ouvrent ceux du Labo, et le bouton « Fournil » ramène au Fournil. Les recettes du Labo sont à part de celles du Fournil.</p>
+        <p>Le Labo a son propre stock, son magasin, ses tâches, son historique et sa bibliothèque de recettes, avec ses onglets en haut de l'écran. Dans le Labo, Stock, Recettes et Tâches de la barre du bas ouvrent ceux du Labo, et le bouton « Fournil » ramène au Fournil. Les motifs « Production » et « Plaquage » marchent comme dans le Fournil.</p>
         <h4>Exemple</h4>
-        <p class="guide-ex">Labo → Stock → Tarte aux fraises : + pour chaque tarte sortie du four.</p>
+        <p class="guide-ex">Labo → Stock → Tarte aux fraises : + pour chaque tarte sortie du four. La ligne « Production » apparaît dans l'historique et dans les tâches du Labo.</p>
         <h4>Pièges courants</h4>
         <ul class="guide-traps">
           <li>Regarde le titre en haut (« Labo » ou « Fournil ») pour savoir dans quel module tu ajoutes une tâche.</li>
@@ -211,7 +251,7 @@
 
       <section class="guide-tool" id="g-matieres" aria-labelledby="g-matieres-t">
         <h3 id="g-matieres-t">Matières premières</h3>
-        <p>Farine, beurre, levure… avec leur unité, leur seuil et leur date limite (DLC). « Utiliser » retire ce que tu consommes ; + enregistre une livraison.</p>
+        <p>Farine, beurre, levure… avec leur unité, leur seuil et leur date limite (DLC). « Utiliser » retire ce que tu consommes ; + enregistre une livraison. Les matières premières n'ont pas les motifs « Production » et « Plaquage ».</p>
         <h4>Exemple</h4>
         <p class="guide-ex">Livraison de 20 kg de beurre : appuie 20 fois sur + du Beurre AOP, ou fais un « Retrait avec motif » pour corriger une erreur.</p>
       </section>
@@ -252,8 +292,8 @@
       </section>
 
       <section class="guide-tool" id="g-journee" aria-labelledby="g-journee-t">
-        <h3 id="g-journee-t">Nouvelle journée</h3>
-        <p>Chaque matin, les sorties de la veille (base / jour et commandes) sont retirées du stock toutes seules. Si l'appli n'a pas été ouverte depuis plusieurs jours, rien n'est retiré du stock, sans question.</p>
+        <h3 id="g-journee-t">Changement de jour</h3>
+        <p>Chaque matin, les sorties de la veille (base / jour et commandes) sont retirées du stock toutes seules, sans fenêtre ni question. Si l'appli n'a pas été ouverte depuis plusieurs jours, rien n'est retiré du stock : un message le dit, et les commandes repartent à zéro.</p>
         <p class="guide-note">Affichage : bouton lune / soleil pour le mode sombre, « Aa » pour la Lecture facile (police plus lisible).</p>
       </section>
     </div>
